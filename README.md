@@ -18,7 +18,7 @@ PenguDeck is a unified desktop platform for remote development, database managem
 
 ![PenguDeck multi-connection database workspace](docs/assets/pengudeck-database.png)
 
-The first UI milestone is implemented in [`apps/desktop`](apps/desktop/): a clean, Termius-inspired command deck with Google Sans typography, a 16px minimum type scale, resizable panes across Project, SFTP, and Databases, an SFTP-first tab bar with the Project tab appearing after connection, closable SFTP and terminal tabs, project and member management, an animated connection flow, multi-account database connections, and themes that update the whole terminal. It runs in the browser with deterministic mock data while the Tauri 2 and Rust backend are wired next.
+The first UI milestone is implemented in [`apps/desktop`](apps/desktop/): a clean, Termius-inspired command deck with Inter typography, a 16px minimum type scale, and JetBrains Mono for code and terminal content, resizable panes across Project, SFTP, and Databases, an SFTP-first tab bar with the Project tab appearing after connection, closable SFTP and terminal tabs, project and member management, an animated connection flow, multi-account database connections, and themes that update the whole terminal. It runs in the browser with deterministic mock data while the Tauri 2 and Rust backend are wired next.
 
 ## Run the UI
 

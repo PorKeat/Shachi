@@ -8,7 +8,7 @@ export function AreaChart({
   label,
   value,
   unit = "%",
-  color = "#3b82f6",
+  color = "var(--accent)",
   height = 150,
   className,
 }: {

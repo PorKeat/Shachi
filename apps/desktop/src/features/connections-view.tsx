@@ -483,7 +483,7 @@ function FolderDialog({
 
   return (
     <div
-      className="animate-pd-fade fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+      className="animate-pd-fade fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -545,7 +545,7 @@ function FolderDialog({
             </div>
           </div>
         ) : (
-          <form onSubmit={onSubmit} className="mt-5">
+          <form noValidate onSubmit={onSubmit} className="mt-5">
             <label
               htmlFor="folder-name"
               className="text-[16px] font-medium text-text"
@@ -720,7 +720,7 @@ export function ConnectionsView() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 border-b border-border px-5 py-2.5">
-        <form onSubmit={runQuickConnect} className="relative">
+        <form noValidate onSubmit={runQuickConnect} className="relative">
           <input
             value={quickConnect}
             onChange={(event) => setQuickConnect(event.target.value)}

@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusDot } from "@/components/ui/status-dot";
 import { getDatabaseAccount } from "@/lib/database-accounts";
-import { connections, containers, pods, tunnels } from "@/lib/mock-data";
+import { connections, containers, pods, terminalSnippets, tunnels } from "@/lib/mock-data";
 import { terminalThemes, type TerminalTheme } from "@/lib/terminal-themes";
 import { cn } from "@/lib/utils";
 import { useShellStore } from "@/stores/use-shell-store";
@@ -463,21 +463,9 @@ function DebugInspector() {
 
 type ToolTab = "details" | "snippets" | "themes";
 
-const snippets = [
-  "ssh production-mail-backup",
-  "cd ssh-project",
-  "docker compose ps",
-  "kubectl get pods -n payments",
-  "tail -f /var/log/deploy.log",
-  "git status",
-  "systemctl status api",
-  "cd ~/KubeView_Project",
-  "exit",
-];
-
 function SnippetsPanel() {
   const [query, setQuery] = useState("");
-  const filtered = snippets.filter(
+  const filtered = terminalSnippets.filter(
     (snippet) => !query || snippet.toLowerCase().includes(query.toLowerCase()),
   );
 
@@ -506,7 +494,7 @@ function SnippetsPanel() {
             className="group flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2.5 text-left font-mono text-[16px] text-muted transition-colors hover:bg-surface-hover/70 hover:text-text"
           >
             <span className="min-w-0 flex-1 truncate">{snippet}</span>
-            <Copy className="h-4 w-4 shrink-0 text-subtle opacity-0 transition-opacity group-hover:opacity-100" />
+            <Copy className="h-4 w-4 shrink-0 text-subtle transition-colors group-hover:text-text" />
           </button>
         ))}
         {filtered.length === 0 && (

@@ -20,8 +20,11 @@ import {
 import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Kbd } from "@/components/ui/kbd";
+import { usePlatformShortcuts } from "@/hooks/use-platform-shortcuts";
 import { PageHeader } from "@/components/ui/page-header";
+import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import {
@@ -94,8 +97,8 @@ function ThemeCard({
         className={cn(
           "h-20 rounded-[8px] border p-2",
           mode === "dark"
-            ? "border-white/10 bg-[#0e1117]"
-            : "border-black/10 bg-[#f7f9fc]",
+            ? "border-white/10 bg-code"
+            : "border-black/10 bg-[var(--preview-light-surface)]",
         )}
       >
         <div className="flex gap-1">
@@ -159,14 +162,19 @@ function AppearanceSettings() {
       </Card>
       <Card title="Accent" description="The primary accent is derived from the PenguDeck mark.">
         <div className="flex items-center gap-2">
-          {["#3b82f6", "#59b6ff", "#3dd598", "#e6b05b"].map((color) => (
+          {[
+            { label: "Command blue", swatch: "bg-accent", selected: true },
+            { label: "Signal blue", swatch: "bg-signal" },
+            { label: "Ice blue", swatch: "bg-terminal-accent" },
+          ].map((color) => (
             <span
-              key={color}
+              key={color.label}
+              title={color.label}
               className={cn(
                 "h-8 w-8 rounded-full border-2",
-                color === "#3b82f6" ? "border-white/80" : "border-transparent",
+                color.swatch,
+                color.selected ? "border-white/80" : "border-transparent",
               )}
-              style={{ backgroundColor: color }}
             />
           ))}
           <span className="ml-2 font-mono text-[16px] text-subtle">command blue · default</span>
@@ -184,38 +192,41 @@ function TerminalSettings() {
   return (
     <div className="space-y-3">
       <Card title="Terminal" description="Applies to every local and remote shell.">
-        <SettingRow label="Font size" description="Google Sans Code is bundled with the app.">
-          <select
+        <SettingRow label="Font size" description="JetBrains Mono is bundled for terminal and data.">
+          <Select
             value={fontSize}
-            onChange={(event) => setFontSize(event.target.value)}
-            className="h-10 rounded-[8px] border border-border bg-surface-raised px-3 font-mono text-[16px] text-text outline-none"
-          >
-            {["16", "18", "20", "24"].map((size) => (
-              <option key={size} value={size}>{size}px</option>
-            ))}
-          </select>
+            onValueChange={setFontSize}
+            options={["16", "18", "20", "24"].map((size) => ({
+              value: size,
+              label: `${size}px`,
+            }))}
+            label="Font size"
+            className="font-mono"
+          />
         </SettingRow>
         <SettingRow label="Cursor" description="Block is recommended for terminal work.">
-          <select
+          <Select
             value={cursor}
-            onChange={(event) => setCursor(event.target.value)}
-            className="h-10 rounded-[8px] border border-border bg-surface-raised px-3 font-mono text-[16px] text-text outline-none"
-          >
-            {["block", "bar", "underline"].map((style) => (
-              <option key={style} value={style}>{style}</option>
-            ))}
-          </select>
+            onValueChange={setCursor}
+            options={["block", "bar", "underline"].map((style) => ({
+              value: style,
+              label: style,
+            }))}
+            label="Cursor style"
+            className="font-mono"
+          />
         </SettingRow>
         <SettingRow label="Scrollback" description="Lines retained in the local buffer.">
-          <select
+          <Select
             value={scrollback}
-            onChange={(event) => setScrollback(event.target.value)}
-            className="h-10 rounded-[8px] border border-border bg-surface-raised px-3 font-mono text-[16px] text-text outline-none"
-          >
-            {["1000", "5000", "10000", "50000"].map((value) => (
-              <option key={value} value={value}>{value}</option>
-            ))}
-          </select>
+            onValueChange={setScrollback}
+            options={["1000", "5000", "10000", "50000"].map((value) => ({
+              value,
+              label: value,
+            }))}
+            label="Scrollback"
+            className="font-mono"
+          />
         </SettingRow>
         <SettingRow label="Copy on select" description="Copy highlighted terminal text immediately.">
           <Switch checked={copyOnSelect} onCheckedChange={setCopyOnSelect} label="Copy on select" />
@@ -254,27 +265,28 @@ function SecuritySettings() {
           <Switch checked={readOnly} onCheckedChange={setReadOnly} label="Read-only database sessions" />
         </SettingRow>
         <SettingRow label="Auto-lock" description="Clear sensitive in-memory state after inactivity.">
-          <select
+          <Select
             value={autoLock}
-            onChange={(event) => setAutoLock(event.target.value)}
-            className="h-10 rounded-[8px] border border-border bg-surface-raised px-3 font-mono text-[16px] text-text outline-none"
-          >
-            {["5", "15", "30", "60"].map((value) => (
-              <option key={value} value={value}>{value} min</option>
-            ))}
-          </select>
+            onValueChange={setAutoLock}
+            options={["5", "15", "30", "60"].map((value) => ({
+              value,
+              label: `${value} min`,
+            }))}
+            label="Auto-lock"
+            className="font-mono"
+          />
         </SettingRow>
       </Card>
       <Card title="Credential storage" description="Credentials never live in configuration files.">
-        <div className="flex items-start gap-3 rounded-[10px] bg-success/5 p-3">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-          <div>
-            <div className="text-[16px] font-medium text-text">OS keychain / Stronghold</div>
-            <div className="mt-1 text-[16px] leading-6 text-subtle">
-              SSH keys and database passwords are stored outside SQLite and cleared from memory when
-              sessions end.
-            </div>
-          </div>
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
+          <span className="text-[16px] font-medium text-text">
+            OS keychain / Stronghold
+          </span>
+          <InfoTip label="Credential storage">
+            SSH keys and database passwords are stored outside SQLite and cleared
+            from memory when sessions end.
+          </InfoTip>
         </div>
         <div className="mt-3 flex items-center gap-2 text-[16px] text-subtle">
           <KeyRound className="h-4 w-4" />
@@ -286,20 +298,21 @@ function SecuritySettings() {
 }
 
 const shortcuts = [
-  ["Command palette", "⌘", "K"],
-  ["Toggle sidebar", "⌘", "B"],
-  ["Toggle inspector", "⌘", "I"],
-  ["New terminal", "⌘", "T"],
-  ["Close tab", "⌘", "W"],
-  ["Run query", "⌘", "↵"],
-  ["Open settings", "⌘", ","],
+  ["Command palette", "K"],
+  ["Toggle sidebar", "B"],
+  ["Toggle inspector", "I"],
+  ["New terminal", "T"],
+  ["Close tab", "W"],
+  ["Run query", "↵"],
+  ["Open settings", ","],
 ];
 
 function KeybindingSettings() {
+  const { modifier } = usePlatformShortcuts();
   return (
     <Card title="Keybindings" description="Keyboard-first navigation is part of the PenguDeck workflow.">
       <div className="divide-y divide-border">
-        {shortcuts.map(([label, modifier, key]) => (
+        {shortcuts.map(([label, key]) => (
           <div key={label} className="flex items-center justify-between py-2.5">
             <span className="text-[16px] text-muted">{label}</span>
             <span className="flex items-center gap-1">

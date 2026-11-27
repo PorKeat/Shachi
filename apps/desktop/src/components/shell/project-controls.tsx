@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { AnimatedMenu } from "@/components/ui/animated-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -194,6 +194,7 @@ export function ProjectDialogs() {
 }
 
 function ProjectDialogContent() {
+  const reduceMotion = useReducedMotion();
   const dialog = useProjectStore((state) => state.dialog);
   const closeDialog = useProjectStore((state) => state.closeDialog);
   const createProject = useProjectStore((state) => state.createProject);
@@ -245,10 +246,10 @@ function ProjectDialogContent() {
 
   return (
     <motion.div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.15 }}
+      transition={{ duration: reduceMotion ? 0 : 0.15 }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) closeDialog();
       }}
@@ -260,13 +261,13 @@ function ProjectDialogContent() {
         className="w-full max-w-[520px] overflow-hidden rounded-[10px] border border-border-strong bg-surface-raised shadow-[var(--shadow)]"
         initial={{ opacity: 0, y: 10, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.2, ease: "easeOut" }}
+        transition={{ duration: reduceMotion ? 0 : 0.2, ease: "easeOut" }}
         onKeyDown={(event) => {
           if (event.key === "Escape") closeDialog();
         }}
       >
         {dialog === "create" ? (
-          <form onSubmit={submitProject} className="p-6">
+          <form noValidate onSubmit={submitProject} className="p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="project-dialog-title" className="text-[24px] font-semibold tracking-[-0.01em] text-text">
@@ -310,7 +311,7 @@ function ProjectDialogContent() {
             </div>
           </form>
         ) : (
-          <form onSubmit={submitInvite}>
+          <form noValidate onSubmit={submitInvite}>
             <div className="px-6 pb-5 pt-6 text-center">
               <div className="pd-icon-tile mx-auto flex h-16 w-16 items-center justify-center rounded-[18px] text-muted">
                 <Users className="h-6 w-6" />

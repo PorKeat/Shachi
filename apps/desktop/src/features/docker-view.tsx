@@ -140,7 +140,7 @@ export function DockerView() {
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title="Docker"
-        description="prod-api-01 · Docker 27.5.1 · 4 running · 1 exited"
+        description={`prod-api-01 · Docker 27.5.1 · ${containers.filter((container) => container.status === "running").length} running · ${containers.filter((container) => container.status === "exited").length} exited`}
         actions={
           <>
             <Button

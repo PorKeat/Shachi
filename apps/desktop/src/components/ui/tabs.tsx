@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export interface TabItem {
@@ -21,15 +21,49 @@ export function Tabs({
   onValueChange: (value: string) => void;
   className?: string;
 }) {
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function handleKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    let nextIndex = index;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + 1) % items.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + items.length) % items.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = items.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    onValueChange(items[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
+  }
+
   return (
-    <div className={cn("flex h-12 shrink-0 items-center gap-1 border-b border-border px-4", className)}>
-      {items.map((item) => {
+    <div
+      role="tablist"
+      aria-orientation="horizontal"
+      className={cn("flex h-12 shrink-0 items-center gap-1 border-b border-border px-4", className)}
+    >
+      {items.map((item, index) => {
         const active = item.id === value;
         return (
           <button
             key={item.id}
+            ref={(node) => {
+              tabRefs.current[index] = node;
+            }}
             type="button"
+            role="tab"
+            aria-selected={active}
+            tabIndex={active ? 0 : -1}
             onClick={() => onValueChange(item.id)}
+            onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
               "flex h-full items-center gap-1.5 border-b-2 px-3.5 text-[16px] font-medium transition-colors",
               active

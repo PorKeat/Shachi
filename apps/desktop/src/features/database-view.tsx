@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SkeletonRows, Spinner } from "@/components/ui/loading";
 import { ResizeHandle } from "@/components/ui/resize-handle";
+import { Select } from "@/components/ui/select";
 import { StatusDot } from "@/components/ui/status-dot";
 import { Tabs } from "@/components/ui/tabs";
 import {
@@ -36,19 +37,12 @@ import {
   getDatabaseAccount,
   type DatabaseAccount,
 } from "@/lib/database-accounts";
-import { queryColumns, queryRows, sqlQuery } from "@/lib/mock-data";
+import { queryColumns, queryHistory, queryRows, sqlQuery } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { useShellStore } from "@/stores/use-shell-store";
 import { toast } from "@/stores/use-toast-store";
 
 type ResultTab = "results" | "messages" | "history";
-
-const toneClasses: Record<DatabaseAccount["tone"], string> = {
-  signal: "text-signal",
-  warning: "text-warning",
-  success: "text-success",
-  muted: "text-subtle",
-};
 
 function ConnectionCard({
   account,
@@ -71,12 +65,7 @@ function ConnectionCard({
       )}
     >
       <div className="flex items-center gap-3">
-        <span
-          className={cn(
-            "flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-surface-hover/60",
-            toneClasses[account.tone],
-          )}
-        >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-surface-hover/60 text-signal">
           <Database className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
@@ -195,7 +184,7 @@ export function DatabaseView() {
       setRunning(false);
       toast({
         title: "Query completed",
-        description: `8 rows · 24 ms · ${account.name} · read-only`,
+        description: `${queryRows.length} rows · 24 ms · ${account.name} · read-only`,
         tone: "success",
       });
     }, 650);
@@ -287,7 +276,7 @@ export function DatabaseView() {
             <div className="border-b border-border px-4 py-3.5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-[18px] font-semibold text-text">Connections</h2>
-                <span className="flex items-center gap-1.5 text-[16px] text-subtle">
+                <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[16px] text-subtle">
                   <span className="h-1.5 w-1.5 rounded-full bg-success" />
                   {online} online
                 </span>
@@ -365,12 +354,7 @@ export function DatabaseView() {
         <Panel defaultSize={73} minSize={48} className="min-h-0">
           <div className="flex h-full min-h-0 flex-col">
             <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2">
-              <span
-                className={cn(
-                  "pd-icon-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px]",
-                  toneClasses[account.tone],
-                )}
-              >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-surface-hover text-signal">
                 <Database className="h-4 w-4" />
               </span>
               <div
@@ -392,18 +376,16 @@ export function DatabaseView() {
               </div>
 
               <div className="ml-auto flex flex-wrap items-center gap-2">
-                <select
+                <Select
                   value={table?.name ?? ""}
-                  onChange={(event) => setDatabaseTable(event.target.value)}
-                  aria-label="Selected table"
-                  className="h-9 rounded-[8px] border border-border bg-surface-raised px-3 font-mono text-[16px] text-text outline-none focus:border-accent/60"
-                >
-                  {account.tables.map((item) => (
-                    <option key={item.name} value={item.name}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={setDatabaseTable}
+                  options={account.tables.map((item) => ({
+                    value: item.name,
+                    label: item.name,
+                  }))}
+                  label="Selected table"
+                  className="h-9 min-w-[120px] font-mono"
+                />
                 <Badge variant="info" className="hidden gap-1 xl:inline-flex">
                   <Lock className="h-4 w-4" />
                   read-only
@@ -550,7 +532,7 @@ export function DatabaseView() {
                           id: "results",
                           label: "Results",
                           icon: <Table2 className="h-4 w-4" />,
-                          count: 8,
+                          count: queryRows.length,
                         },
                         {
                           id: "messages",
@@ -686,7 +668,7 @@ export function DatabaseView() {
                             Query executed successfully
                           </div>
                           <div className="mt-1 font-mono text-[16px] text-subtle">
-                            SELECT 8 · 24 ms · 0 warnings
+                            SELECT {queryRows.length} · 24 ms · 0 warnings
                           </div>
                         </div>
                       </div>
@@ -706,20 +688,7 @@ export function DatabaseView() {
 
                   {tab === "history" && (
                     <div className="pd-scroll min-h-0 flex-1">
-                      {[
-                        { query: "select * from users limit 50;", time: "now", rows: 8 },
-                        { query: "select count(*) from sessions;", time: "12m ago", rows: 1 },
-                        {
-                          query: "select plan, count(*) from accounts group by 1;",
-                          time: "31m ago",
-                          rows: 3,
-                        },
-                        {
-                          query: "select * from audit_log order by created_at desc limit 20;",
-                          time: "1h ago",
-                          rows: 20,
-                        },
-                      ].map((item) => (
+                      {queryHistory.map((item) => (
                         <button
                           key={item.query}
                           type="button"

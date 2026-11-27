@@ -500,3 +500,66 @@ export const activity: ActivityItem[] = [
   { id: "a3", title: "High CPU on edge-cache-01", detail: "77% for 4m", time: "18m ago", tone: "warning" },
   { id: "a4", title: "Query completed", detail: "8 rows · 24ms", time: "31m ago", tone: "success" },
 ];
+
+export interface QueryHistoryItem {
+  query: string;
+  time: string;
+  rows: number;
+}
+
+export const queryHistory: QueryHistoryItem[] = [
+  { query: "select * from users limit 50;", time: "now", rows: 8 },
+  { query: "select count(*) from sessions;", time: "12m ago", rows: 1 },
+  {
+    query: "select plan, count(*) from accounts group by 1;",
+    time: "31m ago",
+    rows: 3,
+  },
+  {
+    query: "select * from audit_log order by created_at desc limit 20;",
+    time: "1h ago",
+    rows: 20,
+  },
+];
+
+export const terminalSnippets = [
+  "ssh production-mail-backup",
+  "cd ssh-project",
+  "docker compose ps",
+  "kubectl get pods -n payments",
+  "tail -f /var/log/deploy.log",
+  "git status",
+  "systemctl status api",
+  "cd ~/KubeView_Project",
+  "exit",
+];
+
+export interface K8sWorkload {
+  name: string;
+  kind: string;
+  ready: string;
+  updated: number;
+  available: number;
+  age: string;
+}
+
+export const k8sWorkloads: K8sWorkload[] = [
+  { name: "api", kind: "Deployment", ready: "2/2", updated: 2, available: 2, age: "3d" },
+  { name: "worker", kind: "Deployment", ready: "1/1", updated: 1, available: 1, age: "3d" },
+  { name: "web", kind: "Deployment", ready: "0/1", updated: 1, available: 0, age: "18m" },
+  { name: "redis", kind: "StatefulSet", ready: "1/1", updated: 1, available: 1, age: "12d" },
+];
+
+export interface K8sService {
+  name: string;
+  type: string;
+  clusterIP: string;
+  ports: string;
+  age: string;
+}
+
+export const k8sServices: K8sService[] = [
+  { name: "api", type: "ClusterIP", clusterIP: "10.96.12.41", ports: "8080/TCP", age: "42d" },
+  { name: "web", type: "ClusterIP", clusterIP: "10.96.18.7", ports: "80/TCP, 443/TCP", age: "42d" },
+  { name: "redis", type: "ClusterIP", clusterIP: "10.96.4.19", ports: "6379/TCP", age: "12d" },
+];

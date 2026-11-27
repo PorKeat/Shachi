@@ -8,7 +8,7 @@ import {
   Wifi,
   X,
 } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -22,33 +22,10 @@ const protocols: Array<{
   name: string;
   port: number;
   icon: typeof SquareTerminal;
-  tone: string;
-  activeTone: string;
 }> = [
-  {
-    id: "ssh",
-    name: "SSH",
-    port: 22,
-    icon: SquareTerminal,
-    tone: "border-l-success/70",
-    activeTone: "border-success/60 bg-success/[0.06]",
-  },
-  {
-    id: "mosh",
-    name: "Mosh",
-    port: 22,
-    icon: Wifi,
-    tone: "border-l-signal/70",
-    activeTone: "border-signal/60 bg-signal/[0.06]",
-  },
-  {
-    id: "telnet",
-    name: "Telnet",
-    port: 23,
-    icon: Server,
-    tone: "border-l-[#b69cff]/70",
-    activeTone: "border-[#b69cff]/60 bg-[#b69cff]/[0.06]",
-  },
+  { id: "ssh", name: "SSH", port: 22, icon: SquareTerminal },
+  { id: "mosh", name: "Mosh", port: 22, icon: Wifi },
+  { id: "telnet", name: "Telnet", port: 23, icon: Server },
 ];
 
 export function ConnectDialog({
@@ -62,6 +39,7 @@ export function ConnectDialog({
 }) {
   const [protocol, setProtocol] = useState<Protocol>("ssh");
   const [connecting, setConnecting] = useState(false);
+  const reduceMotion = useReducedMotion();
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -85,10 +63,10 @@ export function ConnectDialog({
 
   return (
     <motion.div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.15 }}
+      transition={{ duration: reduceMotion ? 0 : 0.15 }}
       onMouseDown={(event) => {
         if (!connecting && event.target === event.currentTarget) onClose();
       }}
@@ -100,7 +78,7 @@ export function ConnectDialog({
         className="w-full max-w-[540px] rounded-[12px] border border-border-strong bg-surface-raised p-6 shadow-[var(--shadow)]"
         initial={{ opacity: 0, y: 12, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.22, ease: "easeOut" }}
+        transition={{ duration: reduceMotion ? 0 : 0.22, ease: "easeOut" }}
         onKeyDown={(event) => {
           if (event.key === "Escape" && !connecting) onClose();
         }}
@@ -136,20 +114,20 @@ export function ConnectDialog({
 
         <div className="mt-5 flex items-center gap-2.5">
           <motion.span
-            className="h-2.5 w-2.5 rounded-full bg-accent shadow-[0_0_10px_rgba(59,130,246,0.45)]"
-            animate={connecting ? { scale: [1, 1.35, 1] } : { scale: 1 }}
-            transition={{ duration: 0.9, repeat: connecting ? Infinity : 0 }}
+            className="h-2.5 w-2.5 rounded-full bg-accent"
+            animate={connecting && !reduceMotion ? { scale: [1, 1.35, 1] } : { scale: 1 }}
+            transition={{ duration: reduceMotion ? 0 : 0.9, repeat: connecting && !reduceMotion ? Infinity : 0 }}
           />
           <motion.div
             className="h-px flex-1 origin-left bg-border"
             initial={{ scaleX: 0 }}
             animate={{ scaleX: 1 }}
-            transition={{ duration: 0.5, delay: 0.08 }}
+            transition={{ duration: reduceMotion ? 0 : 0.5, delay: reduceMotion ? 0 : 0.08 }}
           />
           <motion.span
             className="flex h-7 w-7 items-center justify-center rounded-full border border-border text-subtle"
-            animate={connecting ? { x: [0, 4, 0] } : { x: 0 }}
-            transition={{ duration: 0.8, repeat: connecting ? Infinity : 0 }}
+            animate={connecting && !reduceMotion ? { x: [0, 4, 0] } : { x: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.8, repeat: connecting && !reduceMotion ? Infinity : 0 }}
           >
             <ChevronRight className="h-4 w-4" />
           </motion.span>
@@ -175,10 +153,9 @@ export function ConnectDialog({
                 onClick={() => setProtocol(item.id)}
                 aria-pressed={active}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-[8px] border-l-2 px-4 py-3 text-left transition-all disabled:opacity-60",
-                  item.tone,
+                  "flex w-full items-center gap-3 rounded-[8px] border-l-2 border-transparent px-4 py-3 text-left transition-all disabled:opacity-60",
                   active
-                    ? item.activeTone
+                    ? "border-accent bg-accent/5"
                     : "bg-surface hover:bg-surface-hover/60",
                 )}
               >
@@ -203,6 +180,9 @@ export function ConnectDialog({
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
+            transition={{ duration: reduceMotion ? 0 : 0.2, ease: "easeOut" }}
+            role="status"
+            aria-live="polite"
             className="mt-4 overflow-hidden"
           >
             <div className="rounded-[8px] bg-surface px-4 py-3">
@@ -215,7 +195,7 @@ export function ConnectDialog({
                   className="h-full rounded-full bg-accent"
                   initial={{ width: "8%" }}
                   animate={{ width: "100%" }}
-                  transition={{ duration: 0.85, ease: "easeInOut" }}
+                  transition={{ duration: reduceMotion ? 0 : 0.85, ease: "easeInOut" }}
                 />
               </div>
             </div>

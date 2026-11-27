@@ -153,13 +153,13 @@ export function MonitoringView() {
             data={cpuSeries}
             label="CPU utilization"
             value={`${connection.cpu}`}
-            color="#3b82f6"
+            color="var(--accent)"
           />
           <AreaChart
             data={memorySeries}
             label="Memory utilization"
             value={`${connection.memory}`}
-            color="#3dd598"
+            color="var(--success)"
           />
         </div>
 

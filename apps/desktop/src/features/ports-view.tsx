@@ -15,9 +15,11 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusDot } from "@/components/ui/status-dot";
 import { connections, tunnels, type Tunnel } from "@/lib/mock-data";
+import { sumTrafficLabels } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { toast } from "@/stores/use-toast-store";
 
@@ -28,6 +30,8 @@ export function PortsView() {
   const [host, setHost] = useState("prod-db-01");
   const active = rows.filter((row) => row.status === "active").length;
   const stopped = rows.filter((row) => row.status === "stopped").length;
+  const conflicts = rows.length - new Set(rows.map((row) => row.local)).size;
+  const traffic = sumTrafficLabels(rows.map((row) => row.traffic));
 
   function toggleTunnel(id: string) {
     setRows((current) =>
@@ -70,7 +74,7 @@ export function PortsView() {
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title="Port forwarding"
-        description={`${rows.length} tunnels · ${active} active · ${stopped} stopped · 0 conflicts`}
+        description={`${rows.length} tunnels · ${active} active · ${stopped} stopped · ${conflicts} conflicts`}
         actions={
           <Button
             variant="secondary"
@@ -88,8 +92,8 @@ export function PortsView() {
           {[
             { label: "Active", value: String(active), detail: "forwarding" },
             { label: "Stopped", value: String(stopped), detail: "idle" },
-            { label: "Traffic", value: "19.6 MB", detail: "this session" },
-            { label: "Conflicts", value: "0", detail: "local ports" },
+            { label: "Traffic", value: traffic, detail: "this session" },
+            { label: "Conflicts", value: String(conflicts), detail: "local ports" },
           ].map((item) => (
             <div key={item.label} className="rounded-[10px] bg-surface p-3.5">
               <div className="text-[16px] font-medium text-subtle">
@@ -139,19 +143,19 @@ export function PortsView() {
               <label className="mb-1 block font-mono text-[16px] uppercase tracking-[0.1em] text-subtle">
                 Via host
               </label>
-              <select
+              <Select
                 value={host}
-                onChange={(event) => setHost(event.target.value)}
-                className="h-10 w-full rounded-[8px] border border-border bg-surface px-3 font-mono text-[16px] text-text outline-none focus:border-accent/50"
-              >
-                {connections
+                onValueChange={setHost}
+                options={connections
                   .filter((connection) => connection.status !== "offline")
-                  .map((connection) => (
-                    <option key={connection.id} value={connection.name}>
-                      {connection.name}
-                    </option>
-                  ))}
-              </select>
+                  .map((connection) => ({
+                    value: connection.name,
+                    label: connection.name,
+                  }))}
+                label="Via host"
+                fullWidth
+                className="font-mono"
+              />
             </div>
             <div className="flex items-end">
               <Button variant="primary" size="sm" onClick={createTunnel}>
@@ -252,7 +256,7 @@ export function PortsView() {
             </table>
           </div>
           <div className="flex h-10 items-center justify-between border-t border-border px-4 font-mono text-[16px] text-subtle">
-            <span>{rows.length} tunnels · 0 conflicts</span>
+            <span>{rows.length} tunnels · {conflicts} conflicts</span>
             <span className="flex items-center gap-1">
               <Clock3 className="h-4 w-4" />
               tunnels close with their session

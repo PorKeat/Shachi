@@ -51,14 +51,14 @@ const defaultProjects: Project[] = [
         name: "Sokha",
         email: "sokha@example.com",
         initials: "SP",
-        tone: "bg-success/15 text-success",
+        tone: "bg-signal/15 text-signal",
       },
       {
         id: "dara",
         name: "Dara",
         email: "dara@example.com",
         initials: "DR",
-        tone: "bg-warning/15 text-warning",
+        tone: "bg-terminal-accent/15 text-terminal-accent",
       },
     ],
   },
@@ -121,10 +121,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       .join("")
       .toUpperCase();
     const tones = [
+      "bg-accent/15 text-accent",
       "bg-signal/15 text-signal",
-      "bg-success/15 text-success",
-      "bg-warning/15 text-warning",
-      "bg-danger/15 text-danger",
+      "bg-terminal-accent/15 text-terminal-accent",
+      "bg-accent/10 text-accent-hover",
     ];
     const member: ProjectMember = {
       id: `member-${Date.now()}-${Math.random().toString(16).slice(2)}`,

@@ -24,86 +24,15 @@ import { SkeletonRows, Spinner } from "@/components/ui/loading";
 import { ResizeHandle } from "@/components/ui/resize-handle";
 import { StatusDot } from "@/components/ui/status-dot";
 import { connections, type Connection } from "@/lib/mock-data";
+import { localSftpFiles, remoteSftpFiles, type FileEntry, type FileKind } from "@/lib/sftp-data";
 import { cn } from "@/lib/utils";
 import { useShellStore } from "@/stores/use-shell-store";
 import { toast } from "@/stores/use-toast-store";
-
-type FileKind = "folder" | "file";
-
-interface FileEntry {
-  id: string;
-  name: string;
-  kind: FileKind;
-  modified: string;
-  size: string;
-}
 
 interface DragState {
   file: FileEntry;
   origin: "local" | "remote";
 }
-
-const localSeed: FileEntry[] = [
-  {
-    id: "local-chrome-apps",
-    name: "Chrome Apps.localized",
-    kind: "folder",
-    modified: "9/8/2026, 10:31 AM",
-    size: "—",
-  },
-  {
-    id: "local-project-notes",
-    name: "project-notes.md",
-    kind: "file",
-    modified: "9/8/2026, 9:14 AM",
-    size: "18 KB",
-  },
-  {
-    id: "local-screenshot",
-    name: "sftp-preview.png",
-    kind: "file",
-    modified: "9/7/2026, 4:22 PM",
-    size: "1.2 MB",
-  },
-];
-
-const remoteSeed: FileEntry[] = [
-  {
-    id: "remote-apps",
-    name: "apps",
-    kind: "folder",
-    modified: "9/8/2026, 10:24 AM",
-    size: "—",
-  },
-  {
-    id: "remote-backups",
-    name: "backups",
-    kind: "folder",
-    modified: "9/7/2026, 2:10 AM",
-    size: "—",
-  },
-  {
-    id: "remote-deploy",
-    name: "deploy.log",
-    kind: "file",
-    modified: "9/8/2026, 10:28 AM",
-    size: "12 KB",
-  },
-  {
-    id: "remote-compose",
-    name: "docker-compose.yml",
-    kind: "file",
-    modified: "9/5/2026, 7:42 PM",
-    size: "2 KB",
-  },
-  {
-    id: "remote-package",
-    name: "package.json",
-    kind: "file",
-    modified: "9/4/2026, 3:05 PM",
-    size: "4 KB",
-  },
-];
 
 function FileTypeIcon({ kind }: { kind: FileKind }) {
   if (kind === "folder") {
@@ -176,7 +105,7 @@ function FileRow({
               ? "Upload to remote"
               : "Download to local"
           }
-          className="flex h-8 w-8 items-center justify-center rounded-[5px] text-subtle opacity-0 transition-all hover:bg-surface-hover hover:text-text focus-visible:opacity-100 disabled:pointer-events-none group-hover:opacity-100"
+          className="flex h-8 w-8 items-center justify-center rounded-[5px] text-subtle transition-colors hover:bg-surface-hover hover:text-text disabled:pointer-events-none disabled:opacity-40"
         >
           {side === "local" ? (
             <ArrowRight className="h-4 w-4" />
@@ -217,8 +146,8 @@ export function SftpView() {
   const openProjectTab = useShellStore((state) => state.openProjectTab);
   const setActiveConnectionId = useShellStore((state) => state.setActiveConnectionId);
   const setSection = useShellStore((state) => state.setSection);
-  const [localFiles, setLocalFiles] = useState<FileEntry[]>(localSeed);
-  const [remoteFiles, setRemoteFiles] = useState<FileEntry[]>(remoteSeed);
+  const [localFiles, setLocalFiles] = useState<FileEntry[]>(localSftpFiles);
+  const [remoteFiles, setRemoteFiles] = useState<FileEntry[]>(remoteSftpFiles);
   const [hostSearch, setHostSearch] = useState("");
   const [dragging, setDragging] = useState<DragState | null>(null);
   const [dropTarget, setDropTarget] = useState<"local" | "remote" | null>(null);
@@ -238,7 +167,7 @@ export function SftpView() {
   }, [hostSearch]);
 
   function refreshLocal() {
-    setLocalFiles([...localSeed]);
+    setLocalFiles([...localSftpFiles]);
     toast({ title: "Local files refreshed", tone: "info" });
   }
 
@@ -433,7 +362,7 @@ export function SftpView() {
                   size="sm"
                   onClick={() => {
                     setSftpHostId(null);
-                    setRemoteFiles(remoteSeed);
+                    setRemoteFiles(remoteSftpFiles);
                     setRemoteLoading(false);
                   }}
                 >
@@ -578,7 +507,7 @@ export function SftpView() {
           setActiveConnectionId(selected.id);
           setSftpHostId(selected.id);
           openProjectTab();
-          setRemoteFiles(remoteSeed);
+          setRemoteFiles(remoteSftpFiles);
           setRemoteLoading(true);
           window.setTimeout(() => setRemoteLoading(false), 550);
           toast({

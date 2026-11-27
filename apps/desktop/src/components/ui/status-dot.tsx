@@ -21,7 +21,7 @@ export function StatusDot({
   return (
     <span
       className={cn(
-        "inline-block h-1.5 w-1.5 shrink-0 rounded-full shadow-[0_0_8px_currentColor]",
+        "inline-block h-1.5 w-1.5 shrink-0 rounded-full",
         colors[status],
         pulse && "animate-pd-pulse",
         className,

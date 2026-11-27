@@ -1,19 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Google_Sans, Google_Sans_Code } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
+import { APP_THEME_COLOR } from "@/lib/app-theme";
 import "./globals.css";
 
-const googleSans = Google_Sans({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-google-sans",
+  variable: "--font-inter",
   display: "swap",
-  adjustFontFallback: false,
 });
 
-const googleSansCode = Google_Sans_Code({
+const jetBrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-google-sans-code",
+  variable: "--font-jetbrains-mono",
   display: "swap",
-  adjustFontFallback: false,
 });
 
 const themeScript = `(function(){try{var t=localStorage.getItem("pengudeck-theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){document.documentElement.dataset.theme="dark";}})();`;
@@ -36,7 +35,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#171a23",
+  themeColor: APP_THEME_COLOR,
   colorScheme: "dark light",
 };
 
@@ -48,7 +47,7 @@ export default function RootLayout({
       lang="en"
       data-theme="dark"
       suppressHydrationWarning
-      className={`${googleSans.variable} ${googleSansCode.variable}`}
+      className={`${inter.variable} ${jetBrainsMono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />

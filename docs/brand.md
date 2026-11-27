@@ -62,8 +62,8 @@ The mark combines a penguin (Linux) with a terminal prompt (`>_`).
 
 ## Typography
 
-- Product UI: **Google Sans** (SIL Open Font License).
-- Terminal and data: **Google Sans Code** (SIL Open Font License).
+- Product UI: **Inter** (SIL Open Font License).
+- Terminal and data: **JetBrains Mono** (SIL Open Font License).
 - Wordmark: “PenguDeck” in semibold, one word.
 - Suggested treatment: “Pengu” in Navy, “Deck” in Command Blue; or all Navy with a Signal Blue prompt accent.
 - Do not replace letters with the penguin mark.

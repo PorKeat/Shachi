@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Kbd } from "@/components/ui/kbd";
+import { usePlatformShortcuts } from "@/hooks/use-platform-shortcuts";
 import {
   PopoverMenu,
   PopoverMenuItem,
@@ -39,6 +40,7 @@ export function TopBar() {
   const sftpTabOpen = useShellStore((state) => state.sftpTabOpen);
   const closeSftpTab = useShellStore((state) => state.closeSftpTab);
   const projectTabOpen = useShellStore((state) => state.projectTabOpen);
+  const { shortcut } = usePlatformShortcuts();
   const terminalOpen = section === "terminal";
   const focusMode =
     section === "explorer" || section === "sftp" || section === "terminal";
@@ -180,14 +182,15 @@ export function TopBar() {
           type="button"
           onClick={() => setCommandOpen(true)}
           aria-label="Search or run a command"
-          title="Search or run a command (⌘K)"
+          title={`Search or run a command (${shortcut("K")})`}
+          aria-keyshortcuts="Meta+K Control+K"
           className="group flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-[10px] border border-border bg-surface/60 px-2.5 text-muted transition-colors hover:border-border-strong hover:bg-surface hover:text-text xl:w-[250px] xl:justify-start xl:px-3"
         >
           <Search className="h-4 w-4 shrink-0 text-subtle transition-colors group-hover:text-text" />
           <span className="hidden min-w-0 flex-1 truncate text-left text-[16px] xl:inline">
             Search anything…
           </span>
-          <Kbd className="hidden shrink-0 xl:inline-flex">⌘K</Kbd>
+          <Kbd className="hidden shrink-0 xl:inline-flex">{shortcut("K")}</Kbd>
         </button>
 
         {section !== "settings" && (

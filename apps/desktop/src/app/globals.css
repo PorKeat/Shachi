@@ -38,6 +38,7 @@
   --syntax-tag: #f7768e;
   --code: var(--terminal-bg);
   --code-text: var(--terminal-text);
+  --preview-light-surface: #f7f9fc;
   --shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
 }
 
@@ -76,6 +77,7 @@
   --syntax-tag: #b42343;
   --code: var(--terminal-bg);
   --code-text: var(--terminal-text);
+  --preview-light-surface: #f7f9fc;
   --shadow: 0 20px 50px rgba(15, 23, 42, 0.14);
 }
 
@@ -110,8 +112,8 @@
   --color-terminal-border: var(--terminal-border);
   --color-terminal-raised: var(--terminal-raised);
   --color-terminal-cursor: var(--terminal-cursor);
-  --font-sans: var(--font-google-sans);
-  --font-mono: var(--font-google-sans-code);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
 }
 
 @layer base {
@@ -135,7 +137,7 @@
   body {
     background: var(--bg);
     color: var(--text);
-    font-family: var(--font-google-sans), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
     font-size: 16px;
     line-height: 1.5;
     letter-spacing: -0.006em;
@@ -235,14 +237,6 @@
 
   .animate-pd-dialog {
     animation: pd-dialog-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-
-  .pd-grid-bg {
-    background-image:
-      linear-gradient(to right, var(--border) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--border) 1px, transparent 1px);
-    background-size: 32px 32px;
-    mask-image: linear-gradient(to bottom, black, transparent 85%);
   }
 
   .pd-text-balance {

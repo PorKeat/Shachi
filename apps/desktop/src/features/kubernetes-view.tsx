@@ -19,6 +19,8 @@ import { StatusDot } from "@/components/ui/status-dot";
 import { Tabs } from "@/components/ui/tabs";
 import {
   k8sEvents,
+  k8sServices,
+  k8sWorkloads,
   logLines,
   pods,
   yamlSample,
@@ -30,19 +32,6 @@ import { toast } from "@/stores/use-toast-store";
 
 type MainTab = "pods" | "workloads" | "services" | "events";
 type DetailTab = "logs" | "events" | "yaml";
-
-const workloads = [
-  { name: "api", kind: "Deployment", ready: "2/2", updated: 2, available: 2, age: "3d" },
-  { name: "worker", kind: "Deployment", ready: "1/1", updated: 1, available: 1, age: "3d" },
-  { name: "web", kind: "Deployment", ready: "0/1", updated: 1, available: 0, age: "18m" },
-  { name: "redis", kind: "StatefulSet", ready: "1/1", updated: 1, available: 1, age: "12d" },
-];
-
-const services = [
-  { name: "api", type: "ClusterIP", clusterIP: "10.96.12.41", ports: "8080/TCP", age: "42d" },
-  { name: "web", type: "ClusterIP", clusterIP: "10.96.18.7", ports: "80/TCP, 443/TCP", age: "42d" },
-  { name: "redis", type: "ClusterIP", clusterIP: "10.96.4.19", ports: "6379/TCP", age: "12d" },
-];
 
 function podTone(status: Pod["status"]) {
   return status === "Running"
@@ -150,7 +139,7 @@ export function KubernetesView() {
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title="Kubernetes"
-        description="prod-ap-southeast-1 · payments · 12 pods · 11 ready"
+        description={`prod-ap-southeast-1 · payments · ${pods.length} pods · ${pods.filter((pod) => pod.ready === "1/1").length} ready`}
         actions={
           <>
             <Button
@@ -181,10 +170,10 @@ export function KubernetesView() {
 
       <Tabs
         items={[
-          { id: "pods", label: "Pods", icon: <Boxes className="h-4 w-4" />, count: 12 },
-          { id: "workloads", label: "Workloads", icon: <Layers className="h-4 w-4" />, count: 4 },
-          { id: "services", label: "Services", icon: <Network className="h-4 w-4" />, count: 3 },
-          { id: "events", label: "Events", icon: <Activity className="h-4 w-4" />, count: 4 },
+          { id: "pods", label: "Pods", icon: <Boxes className="h-4 w-4" />, count: pods.length },
+          { id: "workloads", label: "Workloads", icon: <Layers className="h-4 w-4" />, count: k8sWorkloads.length },
+          { id: "services", label: "Services", icon: <Network className="h-4 w-4" />, count: k8sServices.length },
+          { id: "events", label: "Events", icon: <Activity className="h-4 w-4" />, count: k8sEvents.length },
         ]}
         value={tab}
         onValueChange={(value) => setTab(value as MainTab)}
@@ -262,7 +251,7 @@ export function KubernetesView() {
               </tr>
             </thead>
             <tbody>
-              {workloads.map((workload) => (
+              {k8sWorkloads.map((workload) => (
                 <tr key={workload.name} className="border-b border-border/50 hover:bg-surface-hover/60">
                   <td className="px-3.5 py-2.5 font-mono text-[16px] text-text">{workload.name}</td>
                   <td className="px-3.5 py-2.5"><Badge variant="outline">{workload.kind}</Badge></td>
@@ -290,7 +279,7 @@ export function KubernetesView() {
               </tr>
             </thead>
             <tbody>
-              {services.map((service) => (
+              {k8sServices.map((service) => (
                 <tr key={service.name} className="border-b border-border/50 hover:bg-surface-hover/60">
                   <td className="px-3.5 py-2.5 font-mono text-[16px] text-text">{service.name}</td>
                   <td className="px-3.5 py-2.5"><Badge variant="outline">{service.type}</Badge></td>

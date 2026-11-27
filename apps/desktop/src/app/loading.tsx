@@ -43,7 +43,7 @@ export default function AppLoading() {
                 width={76}
                 height={76}
                 priority
-                className="relative rounded-[18px] shadow-[0_18px_50px_rgba(0,0,0,0.35)] ring-1 ring-white/10"
+                className="relative rounded-[18px] ring-1 ring-white/10"
               />
               <span className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border border-border-strong bg-surface-raised">
                 <LoaderCircle className="h-4 w-4 animate-spin text-accent" />

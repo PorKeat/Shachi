@@ -36,7 +36,7 @@ Open [http://localhost:3000](http://localhost:3000).
 - Terminal view with a Termius-style snippets and themes tool panel
 - Six clean app/terminal themes; changing the app theme updates the entire terminal
 - Right tool panel: Details, Snippets (copyable commands), and Themes
-- Unified navy design system with Google Sans, a 16px minimum type scale, and Google Sans Code for terminals
+- Unified navy design system with Inter, a 16px minimum type scale, and JetBrains Mono for terminals and data
 - Multi-connection database workspace with a collapsible connections rail, collapsible SQL editor and results panes, per-connection tables, a resizable editor/results split, messages, history, and CSV export
 - Docker containers, images, volumes, and networks
 - Kubernetes pods, workloads, services, events, logs, and YAML

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Activity,
   ArrowLeftRight,
@@ -30,6 +30,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Kbd } from "@/components/ui/kbd";
+import { usePlatformShortcuts } from "@/hooks/use-platform-shortcuts";
 import { connections } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { useShellStore, type Section } from "@/stores/use-shell-store";
@@ -46,6 +47,8 @@ interface PaletteCommand {
 }
 
 function CommandPalettePanel({ onClose }: { onClose: () => void }) {
+  const { shortcut } = usePlatformShortcuts();
+  const reduceMotion = useReducedMotion();
   const setSection = useShellStore((state) => state.setSection);
   const connectTo = useShellStore((state) => state.connectTo);
   const openTerminal = useShellStore((state) => state.openTerminal);
@@ -100,7 +103,7 @@ function CommandPalettePanel({ onClose }: { onClose: () => void }) {
         id: "action-terminal",
         label: "Open terminal",
         group: "Actions",
-        hint: "⌘T",
+        hint: shortcut("T"),
         icon: SquareTerminal,
         run: () => openTerminal(),
       },
@@ -151,6 +154,7 @@ function CommandPalettePanel({ onClose }: { onClose: () => void }) {
     openSftp,
     openTerminal,
     setSection,
+    shortcut,
     toggleInspector,
     toggleTheme,
   ]);
@@ -235,22 +239,22 @@ function CommandPalettePanel({ onClose }: { onClose: () => void }) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-black/45 px-4 pt-[12vh] backdrop-blur-[3px]"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-black/55 px-4 pt-[12vh]"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.12 }}
+      transition={{ duration: reduceMotion ? 0 : 0.12 }}
       onMouseDown={onClose}
     >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="flex max-h-[680px] w-full max-w-[680px] flex-col overflow-hidden rounded-[14px] border border-border-strong bg-surface-raised shadow-[0_40px_120px_rgba(0,0,0,0.55)]"
+        className="flex max-h-[680px] w-full max-w-[680px] flex-col overflow-hidden rounded-[14px] border border-border-strong bg-surface-raised shadow-[var(--shadow)]"
         initial={{ opacity: 0, y: -8, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -4, scale: 0.99 }}
-        transition={{ duration: 0.16, ease: "easeOut" }}
+        transition={{ duration: reduceMotion ? 0 : 0.16, ease: "easeOut" }}
         onMouseDown={(event) => event.stopPropagation()}
         onKeyDown={handleDialogKeyDown}
       >

@@ -8,6 +8,9 @@ export function AnimatedMenu({
   open,
   label,
   align = "end",
+  role = "menu",
+  id,
+  activeDescendant,
   className,
   onClick,
   children,
@@ -15,6 +18,9 @@ export function AnimatedMenu({
   open: boolean;
   label: string;
   align?: "start" | "end";
+  role?: "menu" | "listbox" | "dialog";
+  id?: string;
+  activeDescendant?: string;
   className?: string;
   onClick?: MouseEventHandler<HTMLDivElement>;
   children: ReactNode;
@@ -26,8 +32,10 @@ export function AnimatedMenu({
       {open && (
         <motion.div
           key="menu"
-          role="menu"
+          id={id}
+          role={role}
           aria-label={label}
+          aria-activedescendant={activeDescendant}
           onClick={onClick}
           initial={
             reduceMotion
