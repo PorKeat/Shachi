@@ -91,7 +91,7 @@ export function ConnectDialog({
             <div className="flex items-center gap-2">
               <h2
                 id="connect-dialog-title"
-                className="truncate text-[24px] font-semibold tracking-[-0.015em] text-text"
+                className="truncate text-xl font-semibold leading-7 tracking-[-0.015em] text-text"
               >
                 {host.name}
               </h2>
@@ -134,7 +134,7 @@ export function ConnectDialog({
         </div>
 
         <div className="mt-6">
-          <h3 className="text-[20px] font-semibold text-text">Choose protocol</h3>
+          <h3 className="text-lg font-semibold leading-6 text-text">Choose protocol</h3>
           <p className="mt-1 text-[16px] text-subtle">
             Select how PenguDeck should open this session.
           </p>

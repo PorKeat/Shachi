@@ -280,7 +280,7 @@ function CommandPalettePanel({ onClose }: { onClose: () => void }) {
               <div className="pd-icon-tile flex h-16 w-16 items-center justify-center rounded-[18px] text-muted">
                 <CommandIcon className="h-6 w-6" />
               </div>
-              <div className="mt-4 text-[20px] font-semibold text-text">
+              <div className="mt-4 text-lg font-semibold leading-6 text-text">
                 No matches for “{query.trim()}”
               </div>
               <div className="mt-1 max-w-[360px] text-[16px] leading-6 text-subtle">

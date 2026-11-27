@@ -501,7 +501,7 @@ function FolderDialog({
           <div>
             <h2
               id="folder-dialog-title"
-              className="text-[24px] font-semibold tracking-[-0.01em] text-text"
+              className="text-xl font-semibold leading-7 tracking-[-0.01em] text-text"
             >
               {title}
             </h2>
@@ -827,7 +827,7 @@ export function ConnectionsView() {
 
       <div className="pd-scroll min-h-0 flex-1 px-5 py-5">
         <div className="mb-2.5 flex items-center justify-between">
-          <h2 className="text-[20px] font-semibold text-text">Folders</h2>
+          <h2 className="text-lg font-semibold leading-6 text-text">Folders</h2>
           <span className="text-[16px] text-subtle">
             {folders.length} {folders.length === 1 ? "folder" : "folders"}
           </span>
@@ -857,7 +857,7 @@ export function ConnectionsView() {
 
         <div className="mb-2.5 mt-7 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <h2 className="text-[20px] font-semibold text-text">Hosts</h2>
+            <h2 className="text-lg font-semibold leading-6 text-text">Hosts</h2>
             {folderFilter && (
               <button
                 type="button"

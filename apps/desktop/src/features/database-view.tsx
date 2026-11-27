@@ -212,7 +212,7 @@ export function DatabaseView() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border px-5">
-        <h1 className="truncate text-[20px] font-semibold tracking-[-0.02em] text-text">
+        <h1 className="truncate text-lg font-semibold leading-6 tracking-[-0.02em] text-text">
           Databases
         </h1>
         <div className="flex shrink-0 items-center gap-1">

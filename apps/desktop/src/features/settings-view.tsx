@@ -503,7 +503,7 @@ export function SettingsView() {
         </aside>
         <div className="pd-scroll min-w-0 flex-1 p-5">
           <div className="mx-auto max-w-[760px]">
-            <h2 className="text-[20px] font-semibold tracking-[-0.01em] text-text">
+            <h2 className="text-lg font-semibold leading-6 tracking-[-0.01em] text-text">
               {titles[section]}
             </h2>
             <p className="mb-4 mt-1 text-[16px] text-subtle">

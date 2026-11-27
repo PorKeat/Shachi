@@ -465,7 +465,7 @@ export function SftpView() {
                   <div className="pd-icon-tile flex h-16 w-16 items-center justify-center rounded-[18px] text-muted">
                     <Server className="h-6 w-6" />
                   </div>
-                  <h3 className="mt-4 text-[24px] font-semibold text-text">
+                  <h3 className="mt-4 text-lg font-semibold leading-6 text-text">
                     No hosts match
                   </h3>
                   <p className="mt-1.5 max-w-[320px] text-[16px] leading-6 text-muted">

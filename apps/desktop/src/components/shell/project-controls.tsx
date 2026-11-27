@@ -270,7 +270,7 @@ function ProjectDialogContent() {
           <form noValidate onSubmit={submitProject} className="p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 id="project-dialog-title" className="text-[24px] font-semibold tracking-[-0.01em] text-text">
+                <h2 id="project-dialog-title" className="text-xl font-semibold leading-7 tracking-[-0.01em] text-text">
                   New project
                 </h2>
                 <p className="mt-1 text-[16px] leading-6 text-muted">
@@ -316,7 +316,7 @@ function ProjectDialogContent() {
               <div className="pd-icon-tile mx-auto flex h-16 w-16 items-center justify-center rounded-[18px] text-muted">
                 <Users className="h-6 w-6" />
               </div>
-              <h2 id="project-dialog-title" className="mt-4 text-[24px] font-semibold tracking-[-0.01em] text-text">
+              <h2 id="project-dialog-title" className="mt-4 text-xl font-semibold leading-7 tracking-[-0.01em] text-text">
                 Invite members to join your team
               </h2>
               <p className="mx-auto mt-2 max-w-[380px] text-[16px] leading-6 text-muted">

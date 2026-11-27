@@ -49,7 +49,7 @@ export default function AppLoading() {
                 <LoaderCircle className="h-4 w-4 animate-spin text-accent" />
               </span>
             </div>
-            <h1 className="mt-7 text-[24px] font-semibold tracking-[-0.02em]">
+            <h1 className="mt-7 text-xl font-semibold leading-7 tracking-[-0.02em]">
               Opening PenguDeck
             </h1>
             <p className="mt-2 max-w-[360px] text-[16px] leading-6 text-subtle">

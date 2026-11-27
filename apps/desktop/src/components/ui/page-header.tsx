@@ -20,7 +20,7 @@ export function PageHeader({
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <h1 className="truncate text-[20px] font-semibold tracking-[-0.02em] text-text">
+        <h1 className="truncate text-lg font-semibold leading-6 tracking-[-0.02em] text-text">
           {title}
         </h1>
         {description && (
