@@ -83,6 +83,7 @@ export {
   ListDashes as ScrollText,
   MagnifyingGlass as Search,
   MagnifyingGlass as SearchIcon,
+  HardDrives,
   HardDrives as Server,
   Gear as Settings,
   SlidersHorizontal as Settings2,
@@ -103,5 +104,9 @@ export {
   Wrench,
   X,
   X as XIcon,
+  LinuxLogo,
+  AppleLogo,
+  WindowsLogo,
+  AmazonLogo,
   Lightning as Zap,
 } from "@phosphor-icons/react";

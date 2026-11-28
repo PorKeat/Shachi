@@ -15,7 +15,7 @@ Securely connect to remote Linux servers and keep sessions healthy.
 - SSH config import is read-only: concrete `Host` entries are previewed, selected explicitly, and imported as local profiles. Wildcard and `Match` blocks are skipped.
 - One multiplexed SSH connection per host (planned; the current build opens a PTY-backed OpenSSH process per terminal pane).
 - Interactive authentication, including password prompts, works through the terminal PTY.
-- Capability detection runs a fixed read-only probe over OpenSSH batch mode for Docker and kubectl; results are cached per app session.
+- Capability detection runs a fixed read-only probe over OpenSSH batch mode for Docker, kubectl, and the remote OS/distribution; results are cached per app session.
 - First-use host-key approval UI is not implemented yet; unknown host keys are rejected.
 - `Include` files are followed only when they resolve inside `~/.ssh`; private key contents are never read.
 

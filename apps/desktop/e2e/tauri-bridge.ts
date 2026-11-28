@@ -63,6 +63,12 @@ export interface E2ECapability {
     context?: string;
     namespace?: string;
   };
+  system?: {
+    name: string;
+    distro: string;
+    version?: string;
+    kernel?: string;
+  };
 }
 
 export interface E2EScenario {

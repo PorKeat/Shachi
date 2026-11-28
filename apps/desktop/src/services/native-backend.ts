@@ -31,9 +31,17 @@ export interface KubernetesCapabilityResult extends HostCapabilityResult {
   namespace?: string;
 }
 
+export interface HostSystemResult {
+  name: string;
+  distro: string;
+  version?: string;
+  kernel?: string;
+}
+
 export interface SshCapabilitiesResult {
   docker: HostCapabilityResult;
   kubernetes: KubernetesCapabilityResult;
+  system?: HostSystemResult;
   durationMs: number;
 }
 

@@ -79,11 +79,23 @@ pub struct KubernetesCapability {
     pub namespace: Option<String>,
 }
 
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemInfo {
+    pub name: String,
+    pub distro: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kernel: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SshCapabilitiesResult {
     pub docker: HostCapability,
     pub kubernetes: KubernetesCapability,
+    pub system: SystemInfo,
     pub duration_ms: u64,
 }
 
@@ -142,6 +154,8 @@ struct CapabilityFields {
     kubectl: String,
     context: String,
     namespace: String,
+    os_release: String,
+    uname: String,
 }
 
 #[derive(Clone, Copy)]
@@ -151,6 +165,8 @@ enum CapabilityField {
     Kubectl,
     Context,
     Namespace,
+    OsRelease,
+    Uname,
 }
 
 fn parse_capabilities(stdout: &str, duration_ms: u64) -> SshCapabilitiesResult {
@@ -176,21 +192,47 @@ fn parse_capabilities(stdout: &str, duration_ms: u64) -> SshCapabilitiesResult {
                 field = CapabilityField::Namespace;
                 continue;
             }
+            "__PD_OS_RELEASE__" => {
+                field = CapabilityField::OsRelease;
+                continue;
+            }
+            "__PD_UNAME__" => {
+                field = CapabilityField::Uname;
+                continue;
+            }
             _ => {}
         }
         if line.is_empty() || line == "missing" {
             continue;
         }
 
-        let target = match field {
+        match field {
             CapabilityField::None => continue,
-            CapabilityField::Docker => &mut fields.docker,
-            CapabilityField::Kubectl => &mut fields.kubectl,
-            CapabilityField::Context => &mut fields.context,
-            CapabilityField::Namespace => &mut fields.namespace,
-        };
-        if target.is_empty() {
-            *target = bounded_field(line);
+            CapabilityField::OsRelease => {
+                if fields.os_release.len() < 4096 {
+                    fields.os_release.push_str(line);
+                    fields.os_release.push('\n');
+                }
+            }
+            CapabilityField::Uname => {
+                if fields.uname.is_empty() {
+                    fields.uname = bounded_field(line);
+                }
+            }
+            _ => {
+                let target = match field {
+                    CapabilityField::Docker => &mut fields.docker,
+                    CapabilityField::Kubectl => &mut fields.kubectl,
+                    CapabilityField::Context => &mut fields.context,
+                    CapabilityField::Namespace => &mut fields.namespace,
+                    CapabilityField::None | CapabilityField::OsRelease | CapabilityField::Uname => {
+                        continue
+                    }
+                };
+                if target.is_empty() {
+                    *target = bounded_field(line);
+                }
+            }
         }
     }
 
@@ -208,7 +250,116 @@ fn parse_capabilities(stdout: &str, duration_ms: u64) -> SshCapabilitiesResult {
             context: optional_field(&fields.context),
             namespace: optional_field(&fields.namespace),
         },
+        system: parse_system(&fields.os_release, &fields.uname),
         duration_ms,
+    }
+}
+
+fn os_release_value(text: &str, key: &str) -> Option<String> {
+    text.lines().find_map(|line| {
+        let (name, value) = line.split_once('=')?;
+        if name.trim() != key {
+            return None;
+        }
+        let value = value.trim().trim_matches('"').trim_matches('\'');
+        (!value.is_empty()).then(|| value.to_string())
+    })
+}
+
+fn normalize_distro(id: &str, id_like: &str, name: &str) -> String {
+    let candidates = [
+        id.to_ascii_lowercase(),
+        id_like
+            .split_whitespace()
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase(),
+        name.to_ascii_lowercase(),
+    ];
+    for candidate in candidates {
+        let value = candidate.as_str();
+        let distro = if value == "ubuntu" || value.contains("ubuntu") {
+            "ubuntu"
+        } else if value == "debian" || value.contains("debian") {
+            "debian"
+        } else if value == "fedora" || value.contains("fedora") {
+            "fedora"
+        } else if value == "arch" || value == "archlinux" || value.contains("arch linux") {
+            "archlinux"
+        } else if value == "alpine" || value.contains("alpine") {
+            "alpinelinux"
+        } else if value == "centos" || value.contains("centos") {
+            "centos"
+        } else if value == "rhel" || value == "redhat" || value.contains("red hat") {
+            "redhat"
+        } else if value == "rocky" || value.contains("rocky") {
+            "rockylinux"
+        } else if value == "alma" || value == "almalinux" || value.contains("alma") {
+            "almalinux"
+        } else if value == "opensuse" || value.starts_with("opensuse") || value.contains("suse") {
+            "opensuse"
+        } else if value == "linuxmint" || value.contains("mint") {
+            "linuxmint"
+        } else if value == "kali" || value.contains("kali") {
+            "kalilinux"
+        } else if value == "manjaro" || value.contains("manjaro") {
+            "manjaro"
+        } else if value == "gentoo" || value.contains("gentoo") {
+            "gentoo"
+        } else if value == "nixos" || value.contains("nixos") {
+            "nixos"
+        } else if value == "raspbian" || value.contains("raspbian") || value.contains("raspberry") {
+            "raspberrypi"
+        } else if value == "amzn" || value.contains("amazon") {
+            "amazon"
+        } else if value == "darwin" || value.contains("macos") || value.contains("mac os") {
+            "apple"
+        } else if value.contains("windows") || value.contains("mingw") {
+            "windows"
+        } else if value.contains("linux") {
+            "linux"
+        } else {
+            continue;
+        };
+        return distro.to_string();
+    }
+    "unknown".to_string()
+}
+
+fn parse_system(os_release: &str, uname: &str) -> SystemInfo {
+    let id = os_release_value(os_release, "ID").unwrap_or_default();
+    let id_like = os_release_value(os_release, "ID_LIKE").unwrap_or_default();
+    let name = os_release_value(os_release, "PRETTY_NAME")
+        .or_else(|| os_release_value(os_release, "NAME"))
+        .unwrap_or_default();
+    let version = os_release_value(os_release, "VERSION_ID")
+        .or_else(|| os_release_value(os_release, "VERSION"));
+    let kernel = uname
+        .lines()
+        .map(str::trim)
+        .find(|value| !value.is_empty())
+        .map(bounded_field);
+    let mut distro = normalize_distro(&id, &id_like, &name);
+
+    let mut system_name = name;
+    if system_name.is_empty() {
+        let platform = uname.split_whitespace().next().unwrap_or_default();
+        system_name = match platform {
+            "Darwin" => "macOS".to_string(),
+            "Linux" => "Linux".to_string(),
+            "" => "Unknown".to_string(),
+            other => other.to_string(),
+        };
+        if distro == "unknown" {
+            distro = normalize_distro("", "", &system_name);
+        }
+    }
+
+    SystemInfo {
+        name: system_name,
+        distro,
+        version: version.filter(|value| !value.is_empty()),
+        kernel: kernel.filter(|value| !value.is_empty()),
     }
 }
 
@@ -279,5 +430,46 @@ mod capability_tests {
         assert!(result.docker.available);
         assert_eq!(result.docker.version.as_deref(), Some("25.0.3+build"));
         assert!(!result.kubernetes.available);
+    }
+}
+
+#[cfg(test)]
+mod system_tests {
+    use super::*;
+
+    #[test]
+    fn parses_linux_distribution() {
+        let output = "\
+__PD_OS_RELEASE__
+NAME=\"Ubuntu\"
+ID=ubuntu
+ID_LIKE=debian
+VERSION_ID=\"24.04\"
+PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"
+__PD_UNAME__
+Linux 6.8.0-45-generic aarch64
+";
+        let result = parse_capabilities(output, 8);
+        assert_eq!(result.system.name, "Ubuntu 24.04.1 LTS");
+        assert_eq!(result.system.distro, "ubuntu");
+        assert_eq!(result.system.version.as_deref(), Some("24.04"));
+        assert_eq!(
+            result.system.kernel.as_deref(),
+            Some("Linux 6.8.0-45-generic aarch64")
+        );
+    }
+
+    #[test]
+    fn falls_back_to_uname_without_os_release() {
+        let output = "\
+__PD_OS_RELEASE__
+unknown
+__PD_UNAME__
+Darwin 25.0.0 arm64
+";
+        let result = parse_capabilities(output, 8);
+        assert_eq!(result.system.name, "macOS");
+        assert_eq!(result.system.distro, "apple");
+        assert_eq!(result.system.kernel.as_deref(), Some("Darwin 25.0.0 arm64"));
     }
 }

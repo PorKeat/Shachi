@@ -10,6 +10,7 @@ import {
   isNativeBackend,
   probeSshCapabilities,
 } from "@/services/native-backend";
+import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useLogsStore } from "@/stores/use-logs-store";
 
 export type DockerProbe =
@@ -84,6 +85,21 @@ export const useCapabilityStore = create<CapabilityState>((set, get) => ({
       timeoutSecs: 10,
     })
       .then((result) => {
+        if (
+          result.system?.name &&
+          get().probes[host.id]?.target === target
+        ) {
+          const current = useConnectionsStore
+            .getState()
+            .hosts.find((item) => item.id === host.id);
+          if (current && current.host === host.host) {
+            useConnectionsStore.getState().updateHost({
+              ...current,
+              os: result.system.name,
+              distro: result.system.distro,
+            });
+          }
+        }
         set((state) => {
           if (state.probes[host.id]?.target !== target) return {};
           return {

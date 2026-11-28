@@ -16,6 +16,7 @@ export interface Connection {
   tags: string[];
   latency: number;
   os: string;
+  distro: string;
   region: string;
   uptime: string;
   cpu: number;
@@ -40,6 +41,7 @@ export function createConnectionProfile(
     tags: [],
     latency: 0,
     os: "",
+    distro: "",
     region: "",
     uptime: "",
     cpu: 0,

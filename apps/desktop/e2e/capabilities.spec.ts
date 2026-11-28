@@ -29,6 +29,12 @@ const AVAILABLE = {
     context: "e2e-context",
     namespace: "e2e-namespace",
   },
+  system: {
+    name: "Ubuntu 24.04.1 LTS",
+    distro: "ubuntu",
+    version: "24.04",
+    kernel: "Linux 6.8.0",
+  },
 };
 
 async function openInspector(page: Page) {
@@ -52,6 +58,19 @@ test.describe("host capability probes", () => {
     await gotoHosts(page);
 
     await waitForBridgeCommand(page, "ssh_probe_capabilities");
+    await expect(page.locator('[data-distro="ubuntu"]').first()).toBeVisible();
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const saved = localStorage.getItem("shachi-connections");
+          if (!saved) return "";
+          const state = JSON.parse(saved) as {
+            state?: { hosts?: Array<{ distro?: string; os?: string }> };
+          };
+          return state.state?.hosts?.[0]?.distro ?? "";
+        }),
+      )
+      .toBe("ubuntu");
     await expect(
       page.getByRole("button", { name: "Docker", exact: true }),
     ).toBeVisible();

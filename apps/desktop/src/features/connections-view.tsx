@@ -2,11 +2,9 @@
 
 import {
   Copy,
-  Database,
   Folder,
   FolderOpen,
   FolderPlus,
-  Globe,
   LayoutGrid,
   List,
   Pencil,
@@ -16,10 +14,9 @@ import {
   SquareTerminal,
   Trash2,
   Upload,
-  Wrench,
   X,
-  Zap,
 } from "@/components/ui/icons";
+import { OsIcon } from "@/components/ui/os-icon";
 import { useMemo, useState, type FormEvent } from "react";
 import { ConnectDialog } from "@/components/connect-dialog";
 import {
@@ -117,14 +114,6 @@ function parseQuickConnect(
   if (!host || !finalUser) return null;
   if (validateConnectionTarget(host, finalUser, port)) return null;
   return { user: finalUser, host, port };
-}
-
-function hostVisual(connection: Connection): { icon: typeof Server } {
-  if (connection.tags.includes("postgres")) return { icon: Database };
-  if (connection.tags.includes("api")) return { icon: Server };
-  if (connection.tags.includes("web")) return { icon: Globe };
-  if (connection.tags.includes("edge")) return { icon: Zap };
-  return { icon: Wrench };
 }
 
 function FolderCard({
@@ -232,7 +221,6 @@ function HostCard({
   const setInspectorOpen = useShellStore((state) => state.setInspectorOpen);
   const openSftp = useShellStore((state) => state.openSftp);
   const active = connection.id === activeConnectionId;
-  const { icon: Icon } = hostVisual(connection);
   const otherFolders = folders.filter((folder) => folder !== connection.group);
 
   function select() {
@@ -270,7 +258,11 @@ function HostCard({
             active && "border-accent/35 text-accent",
           )}
         >
-          <Icon className="h-5 w-5" />
+          <OsIcon
+            distro={connection.distro}
+            os={connection.os}
+            className="h-5 w-5"
+          />
         </span>
 
         <div className="min-w-0 flex-1">
