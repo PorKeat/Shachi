@@ -33,7 +33,7 @@ const inFlight = new Set<string>();
 
 interface CapabilityState {
   probes: Record<string, HostCapabilityProbes>;
-  detect: (host: Connection) => void;
+  detect: (host: Connection, force?: boolean) => void;
 }
 
 function targetFor(host: Connection) {
@@ -42,10 +42,10 @@ function targetFor(host: Connection) {
 
 export const useCapabilityStore = create<CapabilityState>((set, get) => ({
   probes: {},
-  detect: (host) => {
+  detect: (host, force = false) => {
     const target = targetFor(host);
     const current = get().probes[host.id];
-    if (current?.target === target) return;
+    if (!force && current?.target === target) return;
     const flightKey = `${host.id}|${target}`;
     if (inFlight.has(flightKey)) return;
 

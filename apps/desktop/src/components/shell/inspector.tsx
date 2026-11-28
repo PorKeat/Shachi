@@ -10,6 +10,7 @@ import {
   Code2,
   Copy,
   HardDrive,
+  LoaderCircle,
   Palette,
   PanelRightClose,
   Plus,
@@ -37,6 +38,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Status, connectionTone } from "@/components/ui/status";
 import { copyText } from "@/lib/clipboard";
+import { OsIcon } from "@/components/ui/os-icon";
 import { formatLastUsed } from "@/lib/format";
 import { MOTION_EASE } from "@/lib/motion";
 import { containers, pods } from "@/lib/mock-data";
@@ -56,8 +58,10 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <div className="px-4 py-3.5">
-      <div className="mb-2 text-[16px] font-medium text-subtle">{label}</div>
+    <div className="rounded-[10px] bg-surface/80 p-3.5">
+      <div className="mb-3 font-mono text-[16px] font-medium tracking-[0.12em] text-subtle uppercase">
+        {label}
+      </div>
       {children}
     </div>
   );
@@ -114,6 +118,7 @@ function ConnectionInspector() {
   const probe = useCapabilityStore(
     (state) => state.probes[activeConnectionId],
   );
+  const detect = useCapabilityStore((state) => state.detect);
 
   if (!connection) {
     return (
@@ -148,8 +153,12 @@ function ConnectionInspector() {
     <>
       <Section label="Host">
         <div className="flex items-center gap-2">
-          <div className="pd-icon-tile flex h-10 w-10 items-center justify-center rounded-[12px]">
-            <Server className="h-4 w-4 text-accent" />
+          <div className="pd-icon-tile flex h-10 w-10 items-center justify-center rounded-[12px] text-accent">
+            <OsIcon
+              distro={connection.distro}
+              os={connection.os}
+              className="h-4 w-4"
+            />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
@@ -180,7 +189,38 @@ function ConnectionInspector() {
           label="Latency"
           value={connection.latency ? `${connection.latency} ms` : "—"}
         />
-        <DetailRow label="OS" value={connection.os || "—"} />
+        <DetailRow
+          label="OS"
+          value={
+            connection.os ? (
+              connection.os
+            ) : (
+              <span className="inline-flex items-center gap-1.5">
+                {probe?.docker.status === "checking" ? (
+                  <>
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin text-subtle" />
+                    <span className="text-subtle">Detecting…</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-subtle">Not detected</span>
+                    <span className="text-subtle/60" aria-hidden="true">
+                      ·
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => detect(connection, true)}
+                      title="Detect the operating system over SSH"
+                      className="font-mono text-accent transition-colors hover:text-accent-hover"
+                    >
+                      Detect
+                    </button>
+                  </>
+                )}
+              </span>
+            )
+          }
+        />
         <DetailRow label="Region" value={connection.region || "—"} />
         <DetailRow label="Uptime" value={connection.uptime || "—"} />
         <DetailRow label="Last used" value={formatLastUsed(connection.lastUsed)} />
@@ -228,7 +268,7 @@ function ConnectionInspector() {
         )}
       </Section>
 
-      <div className="flex gap-2 px-3 py-3">
+      <div className="flex gap-2 pt-1">
         <Button variant="secondary" size="sm" className="flex-1" onClick={openTerminal}>
           <Terminal className="h-4 w-4" />
           Terminal
@@ -785,7 +825,7 @@ export function Inspector() {
         className="flex min-h-0 flex-1 flex-col"
       >
         {tab === "details" && (
-          <div className="pd-scroll min-h-0 flex-1">
+          <div className="pd-scroll min-h-0 flex-1 space-y-2 p-3">
             {(section === "connections" || section === "explorer" || section === "sftp" || section === "terminal") && (
               <ConnectionInspector />
             )}

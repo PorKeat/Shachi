@@ -104,6 +104,13 @@ test.describe("host capability probes", () => {
     await openInspector(page);
     await expect(page.getByText("Check failed", { exact: true })).toHaveCount(2);
     await expect(page.getByText("Not checked")).toHaveCount(0);
+    await expect(page.getByText("Not detected")).toBeVisible();
+
+    const before = (await bridgeCalls(page, "ssh_probe_capabilities")).length;
+    await page.getByRole("button", { name: "Detect" }).click();
+    await expect
+      .poll(async () => (await bridgeCalls(page, "ssh_probe_capabilities")).length)
+      .toBe(before + 1);
   });
 
   test("probe results are cached per host and target", async ({ page }) => {
