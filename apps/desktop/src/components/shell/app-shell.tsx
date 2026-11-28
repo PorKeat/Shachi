@@ -211,7 +211,7 @@ export function AppShell() {
                     transition={panelTransition}
                     className="shrink-0 overflow-hidden"
                   >
-                    <div className="w-[340px]">
+                    <div className="h-full w-[340px]">
                       <Inspector key={section} />
                     </div>
                   </motion.div>

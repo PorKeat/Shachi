@@ -24,7 +24,6 @@ import {
 import { useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { useAppReducedMotion } from "@/components/motion-preference";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -111,8 +110,6 @@ function MetricBar({
 
 function ConnectionInspector() {
   const activeConnectionId = useShellStore((state) => state.activeConnectionId);
-  const openTerminal = useShellStore((state) => state.openTerminal);
-  const openFiles = useShellStore((state) => state.openFiles);
   const hosts = useConnectionsStore((state) => state.hosts);
   const connection = hosts.find((item) => item.id === activeConnectionId);
   const probe = useCapabilityStore(
@@ -148,6 +145,19 @@ function ConnectionInspector() {
         : probe.kubernetes.capability.available
           ? (probe.kubernetes.capability.version ?? "Available")
           : "Not available";
+  const dockerTone =
+    probe?.docker.status === "error"
+      ? "text-warning"
+      : probe?.docker.status === "ready" && probe.docker.capability.available
+        ? "text-muted"
+        : "text-subtle";
+  const kubernetesTone =
+    probe?.kubernetes.status === "error"
+      ? "text-warning"
+      : probe?.kubernetes.status === "ready" &&
+          probe.kubernetes.capability.available
+        ? "text-muted"
+        : "text-subtle";
 
   return (
     <>
@@ -175,20 +185,9 @@ function ConnectionInspector() {
             </div>
           </div>
         </div>
-        <div className="mt-2 flex gap-1.5">
-          {connection.tags.map((tag) => (
-            <Badge key={tag} variant="outline">
-              {tag}
-            </Badge>
-          ))}
-        </div>
       </Section>
 
       <Section label="Connection">
-        <DetailRow
-          label="Latency"
-          value={connection.latency ? `${connection.latency} ms` : "—"}
-        />
         <DetailRow
           label="OS"
           value={
@@ -221,24 +220,38 @@ function ConnectionInspector() {
             )
           }
         />
-        <DetailRow label="Region" value={connection.region || "—"} />
-        <DetailRow label="Uptime" value={connection.uptime || "—"} />
-        <DetailRow label="Last used" value={formatLastUsed(connection.lastUsed)} />
+        {connection.latency > 0 && (
+          <DetailRow label="Latency" value={`${connection.latency} ms`} />
+        )}
+        {connection.region && (
+          <DetailRow label="Region" value={connection.region} />
+        )}
+        {connection.uptime && (
+          <DetailRow label="Uptime" value={connection.uptime} />
+        )}
+        {connection.lastUsed !== "never" && (
+          <DetailRow
+            label="Last used"
+            value={formatLastUsed(connection.lastUsed)}
+          />
+        )}
       </Section>
 
-      <Section label="Capabilities">
-        <DetailRow label="Docker" value={dockerValue} />
-        <DetailRow label="Kubernetes" value={kubernetesValue} />
-      </Section>
+      {probe && (
+        <Section label="Capabilities">
+          <DetailRow
+            label="Docker"
+            value={<span className={dockerTone}>{dockerValue}</span>}
+          />
+          <DetailRow
+            label="Kubernetes"
+            value={<span className={kubernetesTone}>{kubernetesValue}</span>}
+          />
+        </Section>
+      )}
 
-      <Section label="Resources">
-        <p className="text-[16px] leading-6 text-subtle">
-          CPU, memory, and disk sampling arrives with the monitoring backend.
-        </p>
-      </Section>
-
-      <Section label="SSH host key">
-        {connection.fingerprint ? (
+      {connection.fingerprint && (
+        <Section label="SSH host key">
           <div className="flex items-center gap-2 rounded-[8px] bg-surface-raised px-2 py-1.5">
             <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
             <span className="min-w-0 flex-1 truncate font-mono text-[16px] text-muted">
@@ -260,25 +273,39 @@ function ConnectionInspector() {
               <Copy className="h-4 w-4" />
             </button>
           </div>
-        ) : (
-          <p className="text-[16px] leading-6 text-subtle">
-            Host keys are verified against OpenSSH known_hosts. The fingerprint
-            is not stored in this profile.
-          </p>
-        )}
-      </Section>
+        </Section>
+      )}
 
-      <div className="flex gap-2 pt-1">
-        <Button variant="secondary" size="sm" className="flex-1" onClick={openTerminal}>
-          <Terminal className="h-4 w-4" />
-          Terminal
-        </Button>
-        <Button variant="secondary" size="sm" className="flex-1" onClick={openFiles}>
-          <HardDrive className="h-4 w-4" />
-          Files
-        </Button>
-      </div>
     </>
+  );
+}
+
+function ConnectionActions() {
+  const openTerminal = useShellStore((state) => state.openTerminal);
+  const openFiles = useShellStore((state) => state.openFiles);
+  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
+  const connection = useConnectionsStore((state) =>
+    state.hosts.find((host) => host.id === activeConnectionId),
+  );
+
+  if (!connection) return null;
+
+  return (
+    <div className="flex shrink-0 gap-2 p-3 pt-0">
+      <Button
+        variant="secondary"
+        size="sm"
+        className="flex-1"
+        onClick={openTerminal}
+      >
+        <Terminal className="h-4 w-4" />
+        Terminal
+      </Button>
+      <Button variant="secondary" size="sm" className="flex-1" onClick={openFiles}>
+        <HardDrive className="h-4 w-4" />
+        Files
+      </Button>
+    </div>
   );
 }
 
@@ -825,15 +852,20 @@ export function Inspector() {
         className="flex min-h-0 flex-1 flex-col"
       >
         {tab === "details" && (
-          <div className="pd-scroll min-h-0 flex-1 space-y-2 p-3">
+          <>
+            <div className="pd-scroll min-h-0 flex-1 space-y-2 p-3">
+              {(section === "connections" || section === "explorer" || section === "sftp" || section === "terminal") && (
+                <ConnectionInspector />
+              )}
+              {section === "docker" && <DockerInspector />}
+              {section === "kubernetes" && <KubernetesInspector />}
+              {section === "monitoring" && <MonitoringInspector />}
+              {section === "ports" && <PortsInspector />}
+            </div>
             {(section === "connections" || section === "explorer" || section === "sftp" || section === "terminal") && (
-              <ConnectionInspector />
+              <ConnectionActions />
             )}
-                {section === "docker" && <DockerInspector />}
-            {section === "kubernetes" && <KubernetesInspector />}
-            {section === "monitoring" && <MonitoringInspector />}
-            {section === "ports" && <PortsInspector />}
-          </div>
+          </>
         )}
         {tab === "snippets" && <SnippetsPanel />}
         {tab === "themes" && <ThemesPanel />}
