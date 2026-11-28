@@ -46,6 +46,15 @@ export interface E2EKnownHost {
   line: number;
 }
 
+export interface E2ESshConfigHost {
+  alias: string;
+  hostName: string;
+  user: string;
+  port: number;
+  identityFile?: string;
+  source: string;
+}
+
 export interface E2ECapability {
   docker: { available: boolean; version?: string };
   kubernetes: {
@@ -67,6 +76,11 @@ export interface E2EScenario {
     path: string;
     entries: E2EKnownHost[];
     truncated: boolean;
+  };
+  sshConfig?: {
+    path: string;
+    hosts: E2ESshConfigHost[];
+    skippedPatterns: number;
   };
   verification?: {
     ok: boolean;
@@ -354,6 +368,16 @@ export async function installTauriBridge(
               path: "~/.ssh/known_hosts",
               entries: [],
               truncated: false,
+            }
+          );
+        }
+
+        if (command === "ssh_config_list") {
+          return (
+            config.sshConfig ?? {
+              path: "/Users/test/.ssh/config",
+              hosts: [],
+              skippedPatterns: 0,
             }
           );
         }

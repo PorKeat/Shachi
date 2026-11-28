@@ -12,7 +12,15 @@ async function hostState(page: Page) {
     const value = localStorage.getItem("shachi-connections");
     return value
       ? (JSON.parse(value) as {
-          state: { hosts: Array<{ name: string }>; folders: string[] };
+          state: {
+            hosts: Array<{
+              name: string;
+              host: string;
+              port: number;
+              tags: string[];
+            }>;
+            folders: string[];
+          };
         })
       : null;
   });
@@ -235,6 +243,63 @@ test.describe("hosts workspace", () => {
 
     state = await hostState(page);
     expect(state?.state.hosts).toHaveLength(2);
+  });
+
+  test("imports selected hosts from the SSH config", async ({ page }) => {
+    await installTauriBridge(page, {
+      hosts: [],
+      sshConfig: {
+        path: "/Users/test/.ssh/config",
+        hosts: [
+          {
+            alias: "prod-api",
+            hostName: "10.0.0.10",
+            user: "deploy",
+            port: 2222,
+            identityFile: "~/.ssh/id_ed25519",
+            source: "/Users/test/.ssh/config",
+          },
+          {
+            alias: "staging",
+            hostName: "staging.example.com",
+            user: "ops",
+            port: 22,
+            source: "/Users/test/.ssh/config",
+          },
+        ],
+        skippedPatterns: 1,
+      },
+    });
+    await gotoHosts(page);
+    await page.getByRole("button", { name: "Import" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "SSH config" }).click();
+
+    await waitForBridgeCommand(page, "ssh_config_list");
+    await expect(dialog.getByText("/Users/test/.ssh/config")).toBeVisible();
+    await expect(dialog.getByText("prod-api", { exact: true })).toBeVisible();
+    await expect(
+      dialog.getByText("1 wildcard or Match entry skipped."),
+    ).toBeVisible();
+
+    await dialog
+      .getByRole("button", {
+        name: "prod-api, deploy@10.0.0.10, port 2222",
+      })
+      .click();
+    await expect(dialog.getByText("1 selected")).toBeVisible();
+    await dialog.getByRole("button", { name: "Import 1 host" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByText("prod-api", { exact: true }).first(),
+    ).toBeVisible();
+    await expect(page.getByText("staging", { exact: true })).toHaveCount(0);
+
+    const state = await hostState(page);
+    const imported = state?.state.hosts.find((host) => host.name === "prod-api");
+    expect(imported?.host).toBe("10.0.0.10");
+    expect(imported?.port).toBe(2222);
+    expect(imported?.tags).toContain("ssh-config");
   });
 
   test("creates, rejects duplicate, renames, and deletes folders", async ({

@@ -6,6 +6,7 @@
     "core:default",
     "allow-backend-info",
     "allow-known-hosts-list",
+    "allow-ssh-config-list",
     "allow-ssh-test-connection",
     "allow-ssh-probe-capabilities",
     "allow-ssh-session-open",

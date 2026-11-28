@@ -11,6 +11,7 @@ pub fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builde
         .invoke_handler(tauri::generate_handler![
             commands::app::backend_info,
             commands::known_hosts::known_hosts_list,
+            commands::ssh_config::ssh_config_list,
             commands::ssh::ssh_test_connection,
             commands::ssh::ssh_probe_capabilities,
             commands::session::ssh_session_open,

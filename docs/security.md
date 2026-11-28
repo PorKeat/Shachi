@@ -14,6 +14,7 @@ Security is implemented from the beginning, not added later. The rules below app
 - Limit reconnect attempts and apply backoff.
 - Reuse one SSH TCP connection per host and multiplex channels over it.
 - Close PTY, SFTP, and forwarding channels on disconnect, tab close, and app exit.
+- SSH config import is read-only and bounded. Shachi parses concrete `Host` blocks, ignores wildcard and `Match` blocks, never evaluates `Match exec`, follows `Include` files only inside `~/.ssh`, and never reads private key contents.
 - Current implementation: non-interactive verification and capability probes use system OpenSSH with `BatchMode=yes`, `StrictHostKeyChecking=yes`, a clamped timeout, and bounded output. Interactive terminals use a local PTY and `-tt`; password prompts happen inside that PTY. Host keys must already be present in `known_hosts`, and sessions are killed on pane close and app exit. The `russh` transport remains the target and must preserve the same guarantees.
 
 ## Credential Management

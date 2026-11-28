@@ -3,6 +3,7 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "backend_info",
             "known_hosts_list",
+            "ssh_config_list",
             "ssh_test_connection",
             "ssh_probe_capabilities",
             "ssh_session_open",

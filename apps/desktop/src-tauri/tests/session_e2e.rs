@@ -494,6 +494,36 @@ fn session_limit_is_enforced_and_cleaned_up() {
 }
 
 #[test]
+fn ssh_config_command_lists_concrete_hosts() {
+    let _guard = test_guard();
+    let harness = test_app();
+    let dir = tempfile::tempdir().expect("create home directory");
+    fs::create_dir_all(dir.path().join(".ssh")).expect("create .ssh");
+    fs::write(
+        dir.path().join(".ssh").join("config"),
+        "Host edge\n  HostName edge.example.com\n  User deploy\n  Port 2222\n",
+    )
+    .expect("write ssh config");
+
+    let previous_home = std::env::var_os("HOME");
+    std::env::set_var("HOME", dir.path());
+    let result = invoke(&harness, "ssh_config_list", json!({}));
+    match previous_home {
+        Some(value) => std::env::set_var("HOME", value),
+        None => std::env::remove_var("HOME"),
+    }
+
+    let value = expect_ok(result, "list ssh config");
+    let hosts = value["hosts"].as_array().expect("hosts array");
+    assert_eq!(hosts.len(), 1);
+    assert_eq!(hosts[0]["alias"], "edge");
+    assert_eq!(hosts[0]["hostName"], "edge.example.com");
+    assert_eq!(hosts[0]["user"], "deploy");
+    assert_eq!(hosts[0]["port"], 2222);
+    assert_eq!(value["skippedPatterns"], 0);
+}
+
+#[test]
 fn known_hosts_command_reads_the_users_openssh_file() {
     let _guard = test_guard();
     let harness = test_app();
