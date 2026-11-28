@@ -57,6 +57,13 @@ test.describe("logs and known hosts", () => {
             line: 3,
           },
           {
+            host: "edge.example",
+            keyType: "ssh-rsa",
+            fingerprint: "SHA256:edgersafingerprint",
+            hashed: false,
+            line: 4,
+          },
+          {
             host: "Hashed entry",
             keyType: "ecdsa-sha2-nistp256",
             fingerprint: "SHA256:hashedfingerprint",
@@ -78,6 +85,10 @@ test.describe("logs and known hosts", () => {
     await expect(page.getByText("edge.example")).toBeVisible();
     await expect(page.getByText("SHA256:edgefingerprint")).toBeVisible();
     await expect(page.getByText("Hashed entry")).toBeVisible();
+    await page
+      .getByRole("button", { name: "edge.example, 2 keys" })
+      .click();
+    await expect(page.getByText("SHA256:edgersafingerprint")).toBeVisible();
     await expect(page.getByText("@cert-authority")).toBeVisible();
     await expect(page.getByText("/Users/test/.ssh/known_hosts")).toBeVisible();
 
@@ -105,6 +116,42 @@ test.describe("logs and known hosts", () => {
     await expect(page.getByText("No known hosts yet")).toBeVisible();
     await expect(page.getByRole("button", { name: "Refresh" })).toBeEnabled();
   });
+});
+
+test("paginates grouped known hosts and shows the page range", async ({
+  page,
+}) => {
+  const entries = Array.from({ length: 12 }, (_, index) => ({
+    host: `host-${String(index + 1).padStart(2, "0")}`,
+    keyType: "ssh-ed25519",
+    fingerprint: `SHA256:host${String(index + 1).padStart(2, "0")}`,
+    hashed: false,
+    line: index + 1,
+  }));
+  await installTauriBridge(page, {
+    hosts: [],
+    knownHosts: {
+      path: "/Users/test/.ssh/known_hosts",
+      entries,
+      truncated: false,
+    },
+  });
+  await gotoHosts(page);
+  await page.getByRole("button", { name: "Known hosts", exact: true }).click();
+
+  await expect(page.getByText("12 hosts · 12 keys")).toBeVisible();
+  await expect(page.getByText("Showing 1–10 of 12")).toBeVisible();
+  await expect(page.getByText("host-01", { exact: true })).toBeVisible();
+  await expect(page.getByText("host-11", { exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByText("Showing 11–12 of 12")).toBeVisible();
+  await expect(page.getByText("host-11", { exact: true })).toBeVisible();
+  await expect(page.getByText("host-12", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(page.getByText("Showing 1–10 of 12")).toBeVisible();
 });
 
 test("browser preview hides desktop-only pages and database fixtures", async ({

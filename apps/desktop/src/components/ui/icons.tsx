@@ -29,6 +29,7 @@ export {
   Check as CheckIcon,
   CaretDown as ChevronDown,
   CaretDown as ChevronDownIcon,
+  CaretLeft as ChevronLeft,
   CaretRight as ChevronRight,
   CaretRight as ChevronRightIcon,
   CaretUp as ChevronUpIcon,
