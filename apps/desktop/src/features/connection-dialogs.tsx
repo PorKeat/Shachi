@@ -309,7 +309,9 @@ export function ImportHostsDialog({
     return createConnectionProfile({
       id: `ssh-config-${slugify(host.alias)}-${index}`,
       name: host.alias,
-      host: host.hostName,
+      // Keep the alias so OpenSSH can resolve HostName, IdentityFile,
+      // ProxyJump, and the rest of the ~/.ssh/config entry at connect time.
+      host: host.alias,
       user: host.user,
       port: host.port,
       group: "Imported",

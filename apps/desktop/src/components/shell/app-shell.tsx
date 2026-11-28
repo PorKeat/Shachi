@@ -31,6 +31,8 @@ import { useLogsStore } from "@/stores/use-logs-store";
 import { useSnippetsStore } from "@/stores/use-snippets-store";
 import { useCapabilityStore } from "@/stores/use-capability-store";
 import { useShellStore } from "@/stores/use-shell-store";
+import { isNativeBackend } from "@/services/native-backend";
+import { listSshConfig } from "@/services/ssh-config";
 
 function MainArea() {
   const section = useShellStore((state) => state.section);
@@ -93,7 +95,37 @@ export function AppShell() {
     migrateLegacyStorage();
     useShellStore.getState().hydrateTheme();
     useShellStore.getState().hydrateMotion();
-    void useConnectionsStore.persist.rehydrate();
+    void useConnectionsStore.persist.rehydrate().then(async () => {
+      if (!isNativeBackend()) return;
+      const imported = useConnectionsStore
+        .getState()
+        .hosts.filter((host) => host.tags.includes("ssh-config"));
+      if (imported.length === 0) return;
+
+      try {
+        const config = await listSshConfig();
+        for (const host of imported) {
+          const byName = config.hosts.find(
+            (entry) => entry.alias.toLowerCase() === host.name.toLowerCase(),
+          );
+          const byAddress = config.hosts.filter(
+            (entry) =>
+              entry.hostName === host.host &&
+              entry.user === host.user &&
+              entry.port === host.port,
+          );
+          const match =
+            byName ?? (byAddress.length === 1 ? byAddress[0] : undefined);
+          if (match && match.alias !== host.host) {
+            useConnectionsStore
+              .getState()
+              .updateHost({ ...host, host: match.alias });
+          }
+        }
+      } catch {
+        // Config may be unavailable; existing profiles stay usable.
+      }
+    });
     void useSnippetsStore.persist.rehydrate();
     void useLogsStore.persist.rehydrate();
   }, []);

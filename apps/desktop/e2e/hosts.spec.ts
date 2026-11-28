@@ -245,6 +245,45 @@ test.describe("hosts workspace", () => {
     expect(state?.state.hosts).toHaveLength(2);
   });
 
+  test("repairs imported hosts to use their SSH config alias", async ({
+    page,
+  }) => {
+    await installTauriBridge(page, {
+      hosts: [
+        makeHost({
+          id: "legacy-ssh-config-host",
+          name: "Node1",
+          host: "10.0.0.10",
+          user: "porkeat",
+          tags: ["imported", "ssh-config"],
+        }),
+      ],
+      sshConfig: {
+        path: "/Users/test/.ssh/config",
+        hosts: [
+          {
+            alias: "Node1",
+            hostName: "10.0.0.10",
+            user: "porkeat",
+            port: 22,
+            identityFile: "~/.ssh/unity-workspace-key",
+            source: "/Users/test/.ssh/config",
+          },
+        ],
+        skippedPatterns: 0,
+      },
+    });
+    await gotoHosts(page);
+
+    await waitForBridgeCommand(page, "ssh_config_list");
+    await expect
+      .poll(async () => {
+        const state = await hostState(page);
+        return state?.state.hosts.find((host) => host.name === "Node1")?.host;
+      })
+      .toBe("Node1");
+  });
+
   test("imports selected hosts from the SSH config", async ({ page }) => {
     await installTauriBridge(page, {
       hosts: [],
@@ -297,7 +336,7 @@ test.describe("hosts workspace", () => {
 
     const state = await hostState(page);
     const imported = state?.state.hosts.find((host) => host.name === "prod-api");
-    expect(imported?.host).toBe("10.0.0.10");
+    expect(imported?.host).toBe("prod-api");
     expect(imported?.port).toBe(2222);
     expect(imported?.tags).toContain("ssh-config");
   });

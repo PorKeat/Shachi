@@ -235,7 +235,7 @@ test.describe("SSH terminal", () => {
     await openTerminal(page);
 
     await expect(
-      page.getByText("Session failed", { exact: true }),
+      page.getByText("Connection failed", { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText("Host key verification failed.").first(),
@@ -258,7 +258,7 @@ test.describe("SSH terminal", () => {
     await openTerminal(page);
 
     await expect(
-      page.getByText("Session failed", { exact: true }),
+      page.getByText("Connection failed", { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText("Permission denied (publickey).").first(),
@@ -284,7 +284,7 @@ test.describe("SSH terminal", () => {
     await page.getByRole("button", { name: "Reconnect" }).click();
     await expect(screen(page)).toContainText("Recovered session");
     await expect(
-      page.getByText("Session failed", { exact: true }),
+      page.getByText("Connection failed", { exact: true }),
     ).toHaveCount(0);
   });
 

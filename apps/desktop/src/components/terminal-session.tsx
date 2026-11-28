@@ -5,6 +5,7 @@ import type { FitAddon } from "@xterm/addon-fit";
 import {
   LoaderCircle,
   RotateCcw,
+  SquareTerminal,
   TriangleAlert,
 } from "@/components/ui/icons";
 import {
@@ -105,6 +106,36 @@ function decodeBase64(value: string) {
   return bytes;
 }
 
+function extractSshDetail(value: string) {
+  const clean = value
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
+    .replace(/\r/g, "");
+  const patterns = [
+    /Permission denied \([^)]+\)\.?/i,
+    /Host key verification failed\.?/i,
+    /Connection refused\.?/i,
+    /Connection timed out\.?/i,
+    /No route to host\.?/i,
+    /Could not resolve hostname[^\n]*/i,
+  ];
+  return patterns
+    .map((pattern) => clean.match(pattern)?.[0])
+    .find((detail): detail is string => Boolean(detail));
+}
+
+function terminalHint(message: string) {
+  if (/permission denied/i.test(message)) {
+    return "OpenSSH rejected the available key. Check the user, key, or ssh-agent for this host.";
+  }
+  if (/host key verification/i.test(message)) {
+    return "The host key is not trusted yet. Verify it in Known Hosts before reconnecting.";
+  }
+  if (/connection refused|timed out|no route/i.test(message)) {
+    return "The host did not accept an SSH connection on this port.";
+  }
+  return "Check the host, port, and SSH credentials, then reconnect.";
+}
+
 export function TerminalSession({
   host,
   className,
@@ -176,6 +207,7 @@ export function TerminalSession({
     let unlistenExit: (() => void) | null = null;
     let resizeObserver: ResizeObserver | null = null;
     let frame = 0;
+    let outputTail = "";
     let writeQueue = Promise.resolve();
     const disposables: Array<{ dispose: () => void }> = [];
 
@@ -284,7 +316,11 @@ export function TerminalSession({
       const listeners = await Promise.all([
         listen<SshSessionDataEvent>("ssh-session-data", (event) => {
           if (event.payload.sessionId !== sessionId) return;
-          terminal?.write(decodeBase64(event.payload.data));
+          const bytes = decodeBase64(event.payload.data);
+          terminal?.write(bytes);
+          outputTail = `${outputTail}${new TextDecoder().decode(bytes)}`.slice(
+            -4_000,
+          );
         }),
         listen<SshSessionExitEvent>("ssh-session-exit", (event) => {
           if (event.payload.sessionId !== sessionId) return;
@@ -305,11 +341,14 @@ export function TerminalSession({
             return;
           }
           const code = event.payload.exitCode;
+          const detail = event.payload.success ? "" : extractSshDetail(outputTail);
           const message = event.payload.success
             ? "Session ended."
-            : code === null
-              ? "SSH session ended with an error."
-              : `SSH session exited with code ${code}.`;
+            : detail
+              ? detail
+              : code === null
+                ? "SSH session ended with an error."
+                : `SSH session exited with code ${code}.`;
           if (wasOpen) {
             useLogsStore.getState().addLog({
               level: event.payload.success ? "info" : "error",
@@ -411,31 +450,35 @@ export function TerminalSession({
       />
 
       {!native && (
-        <TerminalNotice
+        <TerminalState
           tone="neutral"
           title="Desktop terminal required"
           message="Interactive SSH sessions run in the Shachi desktop app."
+          host={host}
         />
       )}
 
       {native && status === "connecting" && (
-        <TerminalNotice
+        <TerminalState
           tone="neutral"
           title={`Connecting to ${host.name}`}
-          message={message}
+          message="Opening an interactive SSH session."
+          host={host}
           busy
         />
       )}
 
       {native && (status === "closed" || status === "error") && (
-        <TerminalNotice
+        <TerminalState
           tone={status === "error" ? "danger" : "neutral"}
-          title={status === "error" ? "Session failed" : "Session ended"}
+          title={status === "error" ? "Connection failed" : "Session ended"}
           message={message}
+          hint={status === "error" ? terminalHint(message) : undefined}
+          host={host}
           action={
             <Button
               size="sm"
-              variant="secondary"
+              variant={status === "error" ? "primary" : "secondary"}
               onClick={() => {
                 setAttempt((value) => value + 1);
               }}
@@ -450,49 +493,66 @@ export function TerminalSession({
   );
 }
 
-function TerminalNotice({
+function TerminalState({
   tone,
   title,
   message,
+  hint,
+  host,
   busy = false,
   action,
 }: {
   tone: "neutral" | "danger";
   title: string;
-  message: string;
+  message?: string;
+  hint?: string;
+  host: Connection;
   busy?: boolean;
   action?: React.ReactNode;
 }) {
   return (
-    <div className="absolute inset-x-0 bottom-0 border-t border-terminal-border bg-surface px-3 py-2">
-      <div className="flex items-start gap-2.5">
-        {busy ? (
-          <LoaderCircle className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-accent" />
-        ) : (
-          <TriangleAlert
-            className={cn(
-              "mt-0.5 h-4 w-4 shrink-0",
-              tone === "danger" ? "text-danger" : "text-subtle",
-            )}
-          />
-        )}
-        <div className="min-w-0 flex-1">
-          <div
-            className={cn(
-              "text-[16px] font-medium",
-              tone === "danger" ? "text-danger" : "text-text",
-            )}
-            role={tone === "danger" ? "alert" : "status"}
-          >
-            {title}
-          </div>
-          {message && (
-            <p className="mt-0.5 break-words font-mono text-[16px] leading-6 text-subtle">
-              {message}
-            </p>
+    <div className="absolute inset-0 flex items-center justify-center bg-code p-6">
+      <div className="w-full max-w-[540px] text-center">
+        <div
+          className={cn(
+            "pd-icon-tile mx-auto flex h-14 w-14 items-center justify-center rounded-[16px]",
+            tone === "danger" ? "text-danger" : "text-accent",
+          )}
+        >
+          {busy ? (
+            <LoaderCircle className="h-6 w-6 animate-spin" />
+          ) : tone === "danger" ? (
+            <TriangleAlert className="h-6 w-6" />
+          ) : (
+            <SquareTerminal className="h-6 w-6" />
           )}
         </div>
-        {action}
+        <h2
+          className={cn(
+            "mt-4 text-[20px] font-semibold tracking-[-0.02em]",
+            tone === "danger" ? "text-danger" : "text-text",
+          )}
+          role={tone === "danger" ? "alert" : "status"}
+        >
+          {title}
+        </h2>
+        <p className="mt-1 font-mono text-[16px] text-subtle">
+          {host.name} · {host.user}@{host.host}:{host.port}
+        </p>
+
+        {message && (
+          <div className="pd-scroll mt-4 max-h-36 overflow-y-auto rounded-[10px] bg-surface px-4 py-3 text-left font-mono text-[16px] leading-6 break-words whitespace-pre-wrap text-muted">
+            {message}
+          </div>
+        )}
+
+        {hint && (
+          <p className="mx-auto mt-3 max-w-[430px] text-[16px] leading-6 text-subtle">
+            {hint}
+          </p>
+        )}
+
+        {action && <div className="mt-5 flex justify-center">{action}</div>}
       </div>
     </div>
   );
