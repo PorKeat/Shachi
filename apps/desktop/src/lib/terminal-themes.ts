@@ -1,6 +1,6 @@
 export type TerminalThemeId =
-  | "pengudeck-dark"
-  | "pengudeck-light"
+  | "shachi-dark"
+  | "shachi-light"
   | "graphite"
   | "midnight"
   | "evergreen"
@@ -28,41 +28,41 @@ export interface TerminalTheme {
 
 export const terminalThemes: TerminalTheme[] = [
   {
-    id: "pengudeck-dark",
-    name: "PenguDeck Dark",
+    id: "shachi-dark",
+    name: "Shachi Dark",
     description: "App + terminal",
     appTheme: "dark",
     colors: {
-      bg: "#0e1117",
-      text: "#cdd6e2",
-      muted: "#9aa6b6",
-      subtle: "#6f7b8c",
-      accent: "#7fb0ff",
-      success: "#5ad9a5",
-      warning: "#e8b45f",
-      danger: "#f07c88",
-      border: "rgba(255, 255, 255, 0.10)",
-      raised: "rgba(255, 255, 255, 0.035)",
-      cursor: "#e6edf7",
+      bg: "#080f1b",
+      text: "#dce6f1",
+      muted: "#a5b5c7",
+      subtle: "#73859a",
+      accent: "#a6c9ea",
+      success: "#61dfae",
+      warning: "#f0c071",
+      danger: "#f48895",
+      border: "rgba(164, 190, 214, 0.15)",
+      raised: "rgba(164, 190, 214, 0.06)",
+      cursor: "#eef3f9",
     },
   },
   {
-    id: "pengudeck-light",
-    name: "PenguDeck Light",
+    id: "shachi-light",
+    name: "Shachi Light",
     description: "App + terminal",
     appTheme: "light",
     colors: {
-      bg: "#f7f9fc",
-      text: "#263449",
-      muted: "#526076",
-      subtle: "#6c7a8f",
-      accent: "#2563eb",
+      bg: "#f6f9fc",
+      text: "#223044",
+      muted: "#53647a",
+      subtle: "#63758a",
+      accent: "#28608a",
       success: "#0f8a5f",
       warning: "#a55f0a",
       danger: "#c62f43",
-      border: "rgba(15, 23, 42, 0.12)",
-      raised: "rgba(15, 23, 42, 0.04)",
-      cursor: "#0f172a",
+      border: "rgba(11, 19, 34, 0.12)",
+      raised: "rgba(11, 19, 34, 0.04)",
+      cursor: "#0b1322",
     },
   },
   {
@@ -147,5 +147,5 @@ export function getTerminalTheme(id: TerminalThemeId): TerminalTheme {
 }
 
 export function terminalThemeForAppTheme(theme: "dark" | "light"): TerminalThemeId {
-  return theme === "light" ? "pengudeck-light" : "pengudeck-dark";
+  return theme === "light" ? "shachi-light" : "shachi-dark";
 }

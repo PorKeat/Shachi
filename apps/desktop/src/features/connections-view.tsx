@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  AlertTriangle,
   Copy,
   Database,
   Folder,
@@ -20,12 +19,33 @@ import {
   Wrench,
   X,
   Zap,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { useMemo, useState, type FormEvent } from "react";
 import { ConnectDialog } from "@/components/connect-dialog";
+import {
+  HostEditorDialog,
+  ImportHostsDialog,
+} from "@/features/connection-dialogs";
 import { ProjectMembers } from "@/components/shell/project-controls";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import {
@@ -34,17 +54,70 @@ import {
   PopoverMenuLabel,
   PopoverMenuSeparator,
 } from "@/components/ui/popover-menu";
-import { StatusDot } from "@/components/ui/status-dot";
-import { connections, type Connection } from "@/lib/mock-data";
+import { Status, connectionTone } from "@/components/ui/status";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  createConnectionProfile,
+  validateConnectionTarget,
+  type Connection,
+} from "@/lib/connections";
+import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
+import { useConnectionsStore } from "@/stores/use-connections-store";
+import { useLogsStore } from "@/stores/use-logs-store";
 import { useShellStore } from "@/stores/use-shell-store";
-import { toast } from "@/stores/use-toast-store";
+import { toast } from "@/lib/toast";
 
 type ViewMode = "grid" | "list";
 type FolderDialogState =
   | { mode: "create" }
   | { mode: "rename"; folder: string }
   | { mode: "delete"; folder: string };
+
+function parseQuickConnect(
+  value: string,
+): { user: string; host: string; port: number } | null {
+  const tokens = value.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return null;
+
+  let index = tokens[0].toLowerCase() === "ssh" ? 1 : 0;
+  let user = "";
+  let port = 22;
+  let destination = "";
+
+  while (index < tokens.length) {
+    const token = tokens[index];
+    if (token === "-p" || token === "-l") {
+      const next = tokens[index + 1];
+      if (!next) return null;
+      if (token === "-p") port = Number(next);
+      else user = next;
+      index += 2;
+      continue;
+    }
+    if (token.startsWith("-p") && token.length > 2) {
+      port = Number(token.slice(2));
+      index += 1;
+      continue;
+    }
+    if (token.startsWith("-l") && token.length > 2) {
+      user = token.slice(2);
+      index += 1;
+      continue;
+    }
+    if (token.startsWith("-") || destination) return null;
+    destination = token;
+    index += 1;
+  }
+
+  const match = destination.match(/^(?:([^@]+)@)?(.+)$/);
+  if (!match) return null;
+  const finalUser = user || match[1] || "deploy";
+  const host = match[2];
+  if (!host || !finalUser) return null;
+  if (validateConnectionTarget(host, finalUser, port)) return null;
+  return { user: finalUser, host, port };
+}
 
 function hostVisual(connection: Connection): { icon: typeof Server } {
   if (connection.tags.includes("postgres")) return { icon: Database };
@@ -76,9 +149,9 @@ function FolderCard({
         onClick={onSelect}
         aria-pressed={active}
         className={cn(
-          "flex min-h-[80px] w-full items-center gap-4 rounded-[10px] px-4 py-3 pr-12 text-left transition-colors",
+          "flex min-h-[80px] w-full items-center gap-4 rounded-card px-4 py-3 pr-12 text-left transition-colors",
           active
-            ? "bg-accent/[0.07]"
+            ? "bg-accent/[0.09]"
             : "bg-surface hover:bg-surface-hover",
         )}
       >
@@ -124,7 +197,7 @@ function CreateFolderCard({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-[80px] items-center gap-4 rounded-[10px] bg-transparent px-4 py-3 text-left transition-colors hover:bg-surface/60"
+      className="flex min-h-[80px] items-center gap-4 rounded-card bg-surface/50 px-4 py-3 text-left transition-colors hover:bg-surface-hover/60"
     >
       <span className="pd-icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-subtle">
         <FolderPlus className="h-5 w-5" />
@@ -146,11 +219,13 @@ function HostCard({
   folders,
   onMove,
   onConnect,
+  onEdit,
 }: {
   connection: Connection;
   folders: string[];
   onMove: (folder: string) => void;
   onConnect: () => void;
+  onEdit: () => void;
 }) {
   const activeConnectionId = useShellStore((state) => state.activeConnectionId);
   const setActiveConnectionId = useShellStore((state) => state.setActiveConnectionId);
@@ -158,7 +233,6 @@ function HostCard({
   const openSftp = useShellStore((state) => state.openSftp);
   const active = connection.id === activeConnectionId;
   const { icon: Icon } = hostVisual(connection);
-  const offline = connection.status === "offline";
   const otherFolders = folders.filter((folder) => folder !== connection.group);
 
   function select() {
@@ -176,9 +250,7 @@ function HostCard({
           connection.latency ? `, ${connection.latency} milliseconds` : ""
         }`}
         onClick={select}
-        onDoubleClick={() => {
-          if (!offline) onConnect();
-        }}
+        onDoubleClick={onConnect}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
@@ -186,9 +258,9 @@ function HostCard({
           }
         }}
         className={cn(
-          "flex min-h-[92px] cursor-pointer items-center gap-4 rounded-[10px] px-4 py-3 transition-colors",
+          "flex min-h-[92px] cursor-pointer items-center gap-4 rounded-card px-4 py-3 transition-colors",
           active
-            ? "bg-accent/[0.07]"
+            ? "bg-accent/[0.09]"
             : "bg-surface hover:bg-surface-hover",
         )}
       >
@@ -203,48 +275,47 @@ function HostCard({
 
         <div className="min-w-0 flex-1">
           <div
-            className="flex min-w-0 items-center gap-2 pr-8"
+            className="flex min-w-0 items-center gap-2 pr-12"
             title={`Status: ${connection.status}`}
           >
-            <StatusDot
-              status={connection.status}
-              pulse={connection.status === "online"}
-            />
             <span className="truncate text-[18px] font-medium leading-7 text-text">
               {connection.name}
             </span>
           </div>
           <div className="mt-1 flex min-w-0 items-center justify-between gap-3 text-[16px] leading-6 text-subtle">
-            <div className="flex min-w-0 items-center gap-2">
-              {connection.status === "degraded" && (
-                <AlertTriangle
-                  className="h-4 w-4 shrink-0 text-warning"
-                  aria-hidden="true"
-                />
-              )}
-              <span className="truncate">{connection.tags.join(", ") || "ssh"}</span>
-            </div>
-            <span className="shrink-0">
-              {connection.latency ? `${connection.latency}ms` : "—"}
+            <span className="min-w-0 truncate">
+              {connection.tags.join(", ") || "ssh"}
             </span>
+            <Status
+              tone={connectionTone(connection.status)}
+              label={connection.status}
+            />
           </div>
         </div>
       </div>
 
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onConnect();
+        }}
+        aria-label={`Connect to ${connection.name}`}
+        title={`Connect to ${connection.name}`}
+        className="absolute top-2 right-11 z-10 flex h-8 w-8 items-center justify-center rounded-[6px] text-subtle transition-colors hover:bg-surface-hover hover:text-text"
+      >
+        <SquareTerminal className="h-4 w-4" />
+      </button>
+
       <PopoverMenu
         label={`Actions for ${connection.name}`}
-        className="absolute right-2 top-2"
+        className="absolute right-2 top-2 z-10"
       >
-        <PopoverMenuItem
-          icon={SquareTerminal}
-          disabled={offline}
-          onClick={onConnect}
-        >
+        <PopoverMenuItem icon={SquareTerminal} onClick={onConnect}>
           Connect
         </PopoverMenuItem>
         <PopoverMenuItem
           icon={FolderOpen}
-          disabled={offline}
           onClick={() => {
             setActiveConnectionId(connection.id);
             openSftp(connection.id);
@@ -255,13 +326,20 @@ function HostCard({
         <PopoverMenuItem
           icon={Copy}
           onClick={() => {
-            navigator.clipboard.writeText(
+            void copyText(
               `${connection.user}@${connection.host}:${connection.port}`,
+            ).then((copied) =>
+              toast({
+                title: copied ? "Address copied" : "Copy failed",
+                tone: copied ? "success" : "warning",
+              }),
             );
-            toast({ title: "Address copied", tone: "success" });
           }}
         >
           Copy address
+        </PopoverMenuItem>
+        <PopoverMenuItem icon={Pencil} onClick={onEdit}>
+          Edit host
         </PopoverMenuItem>
         <PopoverMenuSeparator />
         <PopoverMenuLabel>Move to folder</PopoverMenuLabel>
@@ -287,11 +365,13 @@ function HostListRow({
   folders,
   onMove,
   onConnect,
+  onEdit,
 }: {
   connection: Connection;
   folders: string[];
   onMove: (folder: string) => void;
   onConnect: () => void;
+  onEdit: () => void;
 }) {
   const activeConnectionId = useShellStore((state) => state.activeConnectionId);
   const setActiveConnectionId = useShellStore((state) => state.setActiveConnectionId);
@@ -311,9 +391,7 @@ function HostListRow({
       tabIndex={0}
       aria-label={`${connection.name}, ${connection.status}`}
       onClick={select}
-      onDoubleClick={() => {
-        if (connection.status !== "offline") onConnect();
-      }}
+      onDoubleClick={onConnect}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
@@ -325,10 +403,15 @@ function HostListRow({
         active && "bg-accent/[0.05]",
       )}
     >
-      <StatusDot status={connection.status} pulse={connection.status === "online"} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[18px] font-medium text-text">
-          {connection.name}
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[18px] font-medium text-text">
+            {connection.name}
+          </span>
+          <Status
+            tone={connectionTone(connection.status)}
+            label={connection.status}
+          />
         </div>
         <div className="mt-0.5 truncate font-mono text-[16px] text-subtle">
           {connection.user}@{connection.host}:{connection.port}
@@ -348,7 +431,6 @@ function HostListRow({
         <PopoverMenu label={`Actions for ${connection.name}`}>
           <PopoverMenuItem
             icon={FolderOpen}
-            disabled={connection.status === "offline"}
             onClick={() => {
               setActiveConnectionId(connection.id);
               openSftp(connection.id);
@@ -359,13 +441,20 @@ function HostListRow({
           <PopoverMenuItem
             icon={Copy}
             onClick={() => {
-              navigator.clipboard.writeText(
+              void copyText(
                 `${connection.user}@${connection.host}:${connection.port}`,
+              ).then((copied) =>
+                toast({
+                  title: copied ? "Address copied" : "Copy failed",
+                  tone: copied ? "success" : "warning",
+                }),
               );
-              toast({ title: "Address copied", tone: "success" });
             }}
           >
             Copy address
+          </PopoverMenuItem>
+          <PopoverMenuItem icon={Pencil} onClick={onEdit}>
+            Edit host
           </PopoverMenuItem>
           <PopoverMenuSeparator />
           <PopoverMenuLabel>Move to folder</PopoverMenuLabel>
@@ -382,7 +471,6 @@ function HostListRow({
         <Button
           size="sm"
           variant="secondary"
-          disabled={connection.status === "offline"}
           onClick={(event) => {
             event.stopPropagation();
             onConnect();
@@ -401,11 +489,13 @@ function HostList({
   folders,
   onMove,
   onConnect,
+  onEdit,
 }: {
   hosts: Connection[];
   folders: string[];
   onMove: (connection: Connection, folder: string) => void;
   onConnect: (connection: Connection) => void;
+  onEdit: (connection: Connection) => void;
 }) {
   const groups = folders
     .map((folder) => ({
@@ -415,7 +505,7 @@ function HostList({
     .filter((entry) => entry.hosts.length > 0);
 
   return (
-    <div className="space-y-5">
+    <div className="animate-pd-fade space-y-5">
       {groups.map(({ folder, hosts: folderHosts }) => (
         <section key={folder}>
           <div className="mb-2 flex items-center gap-2 px-0.5">
@@ -423,8 +513,8 @@ function HostList({
             <h2 className="text-[18px] font-medium text-text">{folder}</h2>
             <span className="text-[16px] text-subtle">{folderHosts.length}</span>
           </div>
-          <div className="overflow-hidden rounded-[10px] bg-surface">
-            <div className="flex items-center gap-3 border-b border-border bg-surface/60 px-4 py-2.5 text-[16px] font-medium text-subtle">
+          <div className="overflow-hidden rounded-card bg-surface">
+            <div className="flex items-center gap-3 bg-surface-raised/40 px-4 py-2.5 text-[16px] font-medium text-subtle">
               <span className="w-1.5 shrink-0" />
               <span className="min-w-0 flex-1">Host</span>
               <span className="hidden w-[180px] xl:block">Tags</span>
@@ -438,6 +528,7 @@ function HostList({
                 folders={folders}
                 onMove={(nextFolder) => onMove(host, nextFolder)}
                 onConnect={() => onConnect(host)}
+                onEdit={() => onEdit(host)}
               />
             ))}
           </div>
@@ -468,127 +559,103 @@ function FolderDialog({
 }) {
   if (!state) return null;
 
-  const isDelete = state.mode === "delete";
-  const title =
+  if (state.mode === "delete") {
+    return (
+      <AlertDialog open onOpenChange={(open) => !open && onClose()}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete folder</AlertDialogTitle>
+            <AlertDialogDescription>{state.folder}</AlertDialogDescription>
+          </AlertDialogHeader>
+          {hostCount > 0 ? (
+            <div className="rounded-[8px] border border-warning/20 bg-warning/10 p-3 text-[16px] leading-6 text-warning">
+              This folder still contains {hostCount}{" "}
+              {hostCount === 1 ? "host" : "hosts"}. Move them to another folder
+              before deleting it.
+            </div>
+          ) : (
+            <p className="text-[16px] leading-6 text-muted">
+              This folder is empty. Deleting it cannot be undone.
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {hostCount > 0 ? "Close" : "Cancel"}
+            </AlertDialogCancel>
+            {hostCount === 0 && (
+              <AlertDialogAction variant="danger" onClick={onDelete}>
+                <Trash2 className="h-4 w-4" />
+                Delete folder
+              </AlertDialogAction>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
+  }
+
+  const title = state.mode === "create" ? "New folder" : "Rename folder";
+  const description =
     state.mode === "create"
-      ? "New folder"
-      : state.mode === "rename"
-        ? "Rename folder"
-        : "Delete folder";
-  const description = isDelete
-    ? state.folder
-    : state.mode === "create"
       ? "Create a folder to organize hosts by environment, client, or region."
       : "Renaming a folder keeps all of its hosts together.";
 
   return (
-    <div
-      className="animate-pd-fade fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="folder-dialog-title"
-        className="animate-pd-dialog w-full max-w-[440px] rounded-[12px] border border-border-strong bg-surface-raised p-5 shadow-[var(--shadow)]"
-        onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
-        }}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2
-              id="folder-dialog-title"
-              className="text-xl font-semibold leading-7 tracking-[-0.01em] text-text"
-            >
-              {title}
-            </h2>
-            <p className="mt-1 text-[16px] leading-6 text-muted">
-              {description}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-subtle transition-colors hover:bg-surface-hover hover:text-text"
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-[440px] p-5">
+        <DialogHeader className="pr-10">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <form noValidate onSubmit={onSubmit}>
+          <label
+            htmlFor="folder-name"
+            className="text-[16px] font-medium text-text"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {isDelete ? (
-          <div className="mt-5">
-            {hostCount > 0 ? (
-              <div className="rounded-[8px] border border-warning/20 bg-warning/10 p-3 text-[16px] leading-6 text-warning">
-                This folder still contains {hostCount}{" "}
-                {hostCount === 1 ? "host" : "hosts"}. Move them to another folder
-                before deleting it.
-              </div>
-            ) : (
-              <p className="text-[16px] leading-6 text-muted">
-                This folder is empty. Deleting it cannot be undone.
-              </p>
-            )}
-            <div className="mt-5 flex justify-end gap-2">
-              <Button variant="secondary" size="sm" onClick={onClose}>
-                {hostCount > 0 ? "Close" : "Cancel"}
-              </Button>
-              {hostCount === 0 && (
-                <Button variant="danger" size="sm" onClick={onDelete}>
-                  <Trash2 className="h-4 w-4" />
-                  Delete folder
-                </Button>
-              )}
-            </div>
-          </div>
-        ) : (
-          <form noValidate onSubmit={onSubmit} className="mt-5">
-            <label
-              htmlFor="folder-name"
-              className="text-[16px] font-medium text-text"
+            Folder name
+          </label>
+          <Input
+            id="folder-name"
+            autoFocus
+            value={folderName}
+            onChange={(event) => onNameChange(event.target.value)}
+            placeholder="e.g. Production"
+            className="mt-2 h-11"
+          />
+          {folderError && (
+            <p className="mt-2 text-[16px] text-danger">{folderError}</p>
+          )}
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={!folderName.trim()}
             >
-              Folder name
-            </label>
-            <Input
-              id="folder-name"
-              autoFocus
-              value={folderName}
-              onChange={(event) => onNameChange(event.target.value)}
-              placeholder="e.g. Production"
-              className="mt-2 h-11"
-            />
-            {folderError && (
-              <p className="mt-2 text-[16px] text-danger">{folderError}</p>
-            )}
-            <div className="mt-5 flex justify-end gap-2">
-              <Button variant="secondary" size="sm" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                disabled={!folderName.trim()}
-              >
-                {state.mode === "create" ? "Create folder" : "Save changes"}
-              </Button>
-            </div>
-          </form>
-        )}
-      </div>
-    </div>
+              {state.mode === "create" ? "Create folder" : "Save changes"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 export function ConnectionsView() {
   const [view, setView] = useState<ViewMode>("grid");
-  const [hosts, setHosts] = useState<Connection[]>(() => [...connections]);
-  const [folders, setFolders] = useState<string[]>(() =>
-    Array.from(new Set(connections.map((connection) => connection.group))),
-  );
+  const hosts = useConnectionsStore((state) => state.hosts);
+  const folders = useConnectionsStore((state) => state.folders);
+  const createHost = useConnectionsStore((state) => state.createHost);
+  const updateHost = useConnectionsStore((state) => state.updateHost);
+  const addHosts = useConnectionsStore((state) => state.addHosts);
+  const moveHost = useConnectionsStore((state) => state.moveHost);
+  const createFolder = useConnectionsStore((state) => state.createFolder);
+  const renameFolder = useConnectionsStore((state) => state.renameFolder);
+  const deleteFolder = useConnectionsStore((state) => state.deleteFolder);
+  const addLog = useLogsStore((state) => state.addLog);
   const [folderFilter, setFolderFilter] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [quickConnect, setQuickConnect] = useState("");
@@ -599,7 +666,21 @@ export function ConnectionsView() {
   const [folderError, setFolderError] = useState("");
   const openTerminal = useShellStore((state) => state.openTerminal);
   const connectTo = useShellStore((state) => state.connectTo);
+  const setActiveConnectionId = useShellStore(
+    (state) => state.setActiveConnectionId,
+  );
   const [connectTarget, setConnectTarget] = useState<Connection | null>(null);
+  const [hostDialog, setHostDialog] = useState<{ host?: Connection } | null>(null);
+  const [hostDialogOpen, setHostDialogOpen] = useState(false);
+  const [hostDialogSession, setHostDialogSession] = useState(0);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importSession, setImportSession] = useState(0);
+  const newHostOpen = useShellStore((state) => state.newHostOpen);
+  const newHostSession = useShellStore((state) => state.newHostSession);
+  const closeNewHost = useShellStore((state) => state.closeNewHost);
+  const hostEditorOpen = hostDialogOpen || newHostOpen;
+  const hostEditor = newHostOpen ? undefined : hostDialog?.host;
+  const hasAnyHosts = hosts.length > 0;
 
   const filteredHosts = useMemo(
     () =>
@@ -618,25 +699,120 @@ export function ConnectionsView() {
       ? hosts.filter((host) => host.group === folderDialog.folder).length
       : 0;
 
-  function runQuickConnect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const command = quickConnect.trim();
-    if (!command) return;
-    openTerminal();
-    toast({
-      title: "Opening session",
-      description: command,
-      tone: "info",
-    });
-    setQuickConnect("");
+  function openHostEditor(host?: Connection) {
+    setHostDialog({ host });
+    setHostDialogSession((session) => session + 1);
+    setHostDialogOpen(true);
   }
 
-  function moveHost(connection: Connection, folder: string) {
-    setHosts((current) =>
-      current.map((host) =>
-        host.id === connection.id ? { ...host, group: folder } : host,
-      ),
+  function openImportDialog() {
+    setImportSession((session) => session + 1);
+    setImportOpen(true);
+  }
+
+  function closeHostEditor() {
+    if (newHostOpen) setHostDialog({});
+    setHostDialogOpen(false);
+    closeNewHost();
+  }
+
+  function saveHost(next: Connection) {
+    const editing = Boolean(hostEditor);
+    if (hosts.some((host) => host.id === next.id)) {
+      updateHost(next);
+    } else {
+      createHost(next);
+    }
+    if (!editing) setHostDialog({});
+    setHostDialogOpen(false);
+    closeNewHost();
+    setActiveConnectionId(next.id);
+    addLog({
+      level: "info",
+      source: "hosts",
+      host: next.name,
+      message: editing ? "Host profile updated." : "Host profile created.",
+    });
+    toast({
+      title: editing ? "Host updated" : "Host created",
+      description: next.name,
+      tone: "success",
+    });
+  }
+
+  function importHosts(next: Connection[]) {
+    const stamp = Date.now().toString(36);
+    const unique = next.map((host, index) => ({
+      ...host,
+      id: `${host.id}-${stamp}-${index}`,
+    }));
+    addHosts(unique);
+    addLog({
+      level: "info",
+      source: "hosts",
+      message: `Imported ${unique.length} host profile${unique.length === 1 ? "" : "s"}.`,
+    });
+    if (unique[0]) setActiveConnectionId(unique[0].id);
+    setImportOpen(false);
+    toast({
+      title: `${next.length} hosts imported`,
+      description: "Profiles are ready in the Imported folder.",
+      tone: "success",
+    });
+  }
+
+  function runQuickConnect(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsed = parseQuickConnect(quickConnect);
+    if (!parsed) {
+      toast({
+        title: "Could not parse command",
+        description: "Use ssh user@host -p port.",
+        tone: "warning",
+      });
+      return;
+    }
+
+    const existing = hosts.find(
+      (host) =>
+        host.host === parsed.host &&
+        host.user === parsed.user &&
+        host.port === parsed.port,
     );
+    let hostId = existing?.id;
+
+    if (!hostId) {
+      const profile = createConnectionProfile({
+        id: `quick-${Date.now().toString(36)}-${Math.random()
+          .toString(36)
+          .slice(2, 7)}`,
+        name: parsed.host,
+        host: parsed.host,
+        user: parsed.user,
+        port: parsed.port,
+        group: "Quick connect",
+      });
+      createHost(profile);
+      addLog({
+        level: "info",
+        source: "hosts",
+        host: profile.name,
+        message: "Host profile created from quick connect.",
+      });
+      hostId = profile.id;
+    }
+
+    setQuickConnect("");
+    connectTo(hostId);
+    toast({
+      title: existing ? "Opening session" : "Host added",
+      description: `${parsed.user}@${parsed.host}:${parsed.port}`,
+      tone: "success",
+    });
+  }
+
+  function moveHostTo(connection: Connection, folder: string) {
+    moveHost(connection.id, folder);
     toast({
       title: "Host moved",
       description: `${connection.name} → ${folder}`,
@@ -685,18 +861,11 @@ export function ConnectionsView() {
     }
 
     if (folderDialog.mode === "create") {
-      setFolders((current) => [...current, name]);
+      createFolder(name);
       toast({ title: "Folder created", description: name, tone: "success" });
     } else {
       const previous = folderDialog.folder;
-      setFolders((current) =>
-        current.map((folder) => (folder === previous ? name : folder)),
-      );
-      setHosts((current) =>
-        current.map((host) =>
-          host.group === previous ? { ...host, group: name } : host,
-        ),
-      );
+      renameFolder(previous, name);
       if (folderFilter === previous) setFolderFilter(name);
       toast({
         title: "Folder renamed",
@@ -707,11 +876,11 @@ export function ConnectionsView() {
     closeFolderDialog();
   }
 
-  function deleteFolder() {
+  function removeFolder() {
     if (!folderDialog || folderDialog.mode !== "delete") return;
     const folder = folderDialog.folder;
     if (hosts.some((host) => host.group === folder)) return;
-    setFolders((current) => current.filter((item) => item !== folder));
+    deleteFolder(folder);
     if (folderFilter === folder) setFolderFilter(null);
     toast({ title: "Folder deleted", description: folder, tone: "info" });
     closeFolderDialog();
@@ -719,40 +888,38 @@ export function ConnectionsView() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 border-b border-border px-5 py-2.5">
-        <form noValidate onSubmit={runQuickConnect} className="relative">
-          <input
+      <div className="shrink-0 px-5 py-2.5">
+        <form
+          noValidate
+          onSubmit={runQuickConnect}
+          className="flex items-center gap-2"
+        >
+          <Input
             value={quickConnect}
             onChange={(event) => setQuickConnect(event.target.value)}
             aria-label="Quick connect command"
             autoComplete="off"
             spellCheck={false}
             placeholder='Type "ssh user@hostname -p port" to connect...'
-            className="h-10 w-full rounded-[8px] border border-border bg-surface pl-3 pr-[124px] font-mono text-[16px] text-text outline-none transition-colors placeholder:text-subtle focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
+            className="min-w-0 flex-1 font-mono"
           />
           <Button
             type="submit"
-            size="xs"
+            size="sm"
             variant={quickConnect.trim() ? "primary" : "secondary"}
             disabled={!quickConnect.trim()}
-            className="absolute right-2 top-1/2 h-9 -translate-y-1/2"
+            className="h-10 shrink-0"
           >
             Connect
           </Button>
         </form>
       </div>
 
-      <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-border px-5 py-2">
+      <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 px-5 py-2">
         <Button
           variant="primary"
           size="sm"
-          onClick={() =>
-            toast({
-              title: "New host",
-              description: "The host profile editor is next in the UI build.",
-              tone: "info",
-            })
-          }
+          onClick={() => openHostEditor()}
         >
           <Plus className="h-4 w-4" />
           New host
@@ -767,13 +934,7 @@ export function ConnectionsView() {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() =>
-              toast({
-                title: "Import SSH config",
-                description: "The importer is part of the connection phase.",
-                tone: "info",
-              })
-            }
+            onClick={openImportDialog}
           >
             <Upload className="h-4 w-4" />
             Import
@@ -786,41 +947,36 @@ export function ConnectionsView() {
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              aria-label="Filter hosts"
               placeholder="Filter hosts..."
               className="h-9 pl-10 text-[16px]"
             />
           </div>
 
-          <div className="flex shrink-0 items-center rounded-[8px] bg-surface-raised p-0.5">
-            <button
-              type="button"
-              onClick={() => setView("grid")}
+          <ToggleGroup
+            type="single"
+            value={view}
+            onValueChange={(value) => {
+              if (value) setView(value as ViewMode);
+            }}
+            aria-label="Host layout"
+            className="shrink-0 rounded-[8px] bg-surface-raised p-0.5"
+          >
+            <ToggleGroupItem
+              value="grid"
               aria-label="Grid view"
-              aria-pressed={view === "grid"}
-              className={cn(
-                "flex h-9 w-10 items-center justify-center rounded-[5px] transition-colors",
-                view === "grid"
-                  ? "bg-surface-hover text-text"
-                  : "text-subtle hover:text-text",
-              )}
+              className="h-9 w-10 px-0 text-subtle data-[state=on]:bg-surface-hover data-[state=on]:text-text"
             >
               <LayoutGrid className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("list")}
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="list"
               aria-label="List view"
-              aria-pressed={view === "list"}
-              className={cn(
-                "flex h-9 w-10 items-center justify-center rounded-[5px] transition-colors",
-                view === "list"
-                  ? "bg-surface-hover text-text"
-                  : "text-subtle hover:text-text",
-              )}
+              className="h-9 w-10 px-0 text-subtle data-[state=on]:bg-surface-hover data-[state=on]:text-text"
             >
               <List className="h-4 w-4" />
-            </button>
-          </div>
+            </ToggleGroupItem>
+          </ToggleGroup>
           <ProjectMembers />
         </div>
       </div>
@@ -862,7 +1018,7 @@ export function ConnectionsView() {
               <button
                 type="button"
                 onClick={() => setFolderFilter(null)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-accent/10 px-2.5 text-[16px] text-accent transition-colors hover:bg-accent/15"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-accent/10 px-2.5 text-[16px] text-accent-strong transition-colors hover:bg-accent/15"
               >
                 <FolderOpen className="h-4 w-4" />
                 {folderFilter}
@@ -878,11 +1034,19 @@ export function ConnectionsView() {
         {filteredHosts.length === 0 ? (
           <EmptyState
             icon={<Server className="h-5 w-5" />}
-            title={folderFilter ? `${folderFilter} is empty` : "No hosts found"}
+            title={
+              folderFilter
+                ? `${folderFilter} is empty`
+                : hasAnyHosts
+                  ? "No hosts found"
+                  : "No hosts yet"
+            }
             description={
               folderFilter
                 ? "Move a host into this folder from its actions menu."
-                : "Try a different search or folder."
+                : hasAnyHosts
+                  ? "Try a different search or folder."
+                  : "Add a host profile to start connecting."
             }
             actions={
               folderFilter ? (
@@ -898,40 +1062,46 @@ export function ConnectionsView() {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() =>
-                      toast({
-                        title: "New host",
-                        description: "The host profile editor is next in the UI build.",
-                        tone: "info",
-                      })
-                    }
+                    onClick={() => openHostEditor()}
                   >
                     <Plus className="h-4 w-4" />
                     New host
                   </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setQuery("");
-                      setFolderFilter(null);
-                    }}
-                  >
-                    Clear filters
-                  </Button>
+                  {hasAnyHosts ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setQuery("");
+                        setFolderFilter(null);
+                      }}
+                    >
+                      Clear filters
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={openImportDialog}
+                    >
+                      <Upload className="h-4 w-4" />
+                      Import
+                    </Button>
+                  )}
                 </>
               )
             }
           />
         ) : view === "grid" ? (
-          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(250px,1fr))]">
+          <div className="animate-pd-fade grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(250px,1fr))]">
             {filteredHosts.map((connection) => (
               <HostCard
                 key={connection.id}
                 connection={connection}
                 folders={folders}
-                onMove={(folder) => moveHost(connection, folder)}
+                onMove={(folder) => moveHostTo(connection, folder)}
                 onConnect={() => setConnectTarget(connection)}
+                onEdit={() => openHostEditor(connection)}
               />
             ))}
           </div>
@@ -939,8 +1109,9 @@ export function ConnectionsView() {
           <HostList
             hosts={filteredHosts}
             folders={folders}
-            onMove={moveHost}
+            onMove={moveHostTo}
             onConnect={setConnectTarget}
+            onEdit={(connection) => openHostEditor(connection)}
           />
         )}
       </div>
@@ -953,9 +1124,9 @@ export function ConnectionsView() {
           setConnectTarget(null);
           connectTo(host.id);
           toast({
-            title: "Connected",
-            description: `Opening a terminal on ${host.name}.`,
-            tone: "success",
+            title: "Opening terminal",
+            description: `Starting an SSH session on ${host.name}.`,
+            tone: "info",
           });
         }}
       />
@@ -971,7 +1142,23 @@ export function ConnectionsView() {
         }}
         onClose={closeFolderDialog}
         onSubmit={saveFolder}
-        onDelete={deleteFolder}
+        onDelete={removeFolder}
+      />
+
+      <HostEditorDialog
+        key={`${hostDialogSession}-${newHostSession}`}
+        open={hostEditorOpen}
+        host={hostEditor}
+        folders={folders}
+        onClose={closeHostEditor}
+        onSubmit={saveHost}
+      />
+
+      <ImportHostsDialog
+        key={importSession}
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImport={importHosts}
       />
     </div>
   );

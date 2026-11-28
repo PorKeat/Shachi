@@ -41,5 +41,5 @@ yarn-error.log*
 .vscode/
 *.swp
 
-# Generated brand working directory
-brand/pengudeck.iconset/
+# Generated brand working directories
+brand/*.iconset/

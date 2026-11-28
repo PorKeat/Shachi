@@ -1,4 +1,4 @@
-# AGENTS.md — PenguDeck UI & Design System Rules
+# AGENTS.md — Shachi UI & Design System Rules
 
 This file applies to the whole repository. Also read `apps/desktop/AGENTS.md` for Next.js-specific agent rules.
 
@@ -36,6 +36,7 @@ Use accessible styled primitives while preserving native semantics. Hidden nativ
 - Green, amber, and red are reserved for semantic state and must not become decorative accents.
 - Modal scrims may be a single neutral backdrop; panels themselves must remain flat and opaque.
 - Data-visualization fills may use gradients only when they encode data, not as decoration.
+- The shared `pd-icon-tile` top-highlight is the only approved gradient on an icon container.
 
 ## 5. Tokens, live data, and no component-level hardcoding
 
@@ -72,19 +73,32 @@ Use accessible styled primitives while preserving native semantics. Hidden nativ
 
 ## 9. Brand assets and typography
 
-- Use the PenguDeck brand assets in `brand/` and the runtime copies in `apps/desktop/public/`. Do not introduce dockview or other unrelated brand assets into this repository.
+- Use the Shachi brand assets in `brand/` and the runtime copies in `apps/desktop/public/`. Do not introduce dockview or other unrelated brand assets into this repository.
 - Typography is token-only. The approved pairing is **Inter for UI text** and **JetBrains Mono for container IDs, ports, logs, metrics, and terminal content**.
-- Font families are loaded through `next/font` and exposed only as the global `--font-sans` / `--font-mono` tokens. Do not add hardcoded font families. Any future pairing change must update the tokens, app layout, and typography documentation together.
+- Brand wordmarks use **Outfit** through the global `--font-display` token. It is never used for UI text.
+- Font families are loaded through `next/font` and exposed only as the global `--font-sans` / `--font-mono` / `--font-display` tokens. Do not add hardcoded font families. Any future pairing change must update the tokens, app layout, and typography documentation together.
 - Keep the 16px minimum UI type scale unless a documented design decision changes it globally.
 
-## 10. Review checklist
+## 10. Icon tiles
+
+- Name the treatment **soft-embossed squircle icon tile**; use the shared `pd-icon-tile` utility for every icon-only container with a background.
+- Use the shared `--icon-tile-*` tokens for the tile surface, border, top highlight, and shadow. Do not hardcode these values in feature components.
+- Keep the corner radius around 28–32%: `rounded-[12px]` at 40px, `rounded-[14px]` at 44–48px, and `rounded-[18px]` at 60–64px.
+- Keep icon color semantic. Active states may change the border color, but must reuse the same tile recipe.
+- Do not create one-off background, border, or shadow icon wrappers. Extend `pd-icon-tile` when a new size is needed.
+- Do not use blur, glassmorphism, neon glow, or dual-shadow neumorphism on icon tiles.
+- CSS `border-radius` is the implementation. The “squircle” name describes the intended visual shape, not a true superellipse.
+
+## 11. Review checklist
 
 Before submitting UI work:
 
 - [ ] Reused an existing primitive or documented why a new one is required.
 - [ ] No native browser control was introduced.
 - [ ] No hover scale or layout-shifting hover effect was introduced.
-- [ ] No decorative gradient, glassmorphism, blur wash, or AI glow was introduced.
+- [ ] No decorative gradient, glassmorphism, blur wash, or AI glow was introduced outside the shared icon-tile treatment.
+- [ ] Icon-only background containers use `pd-icon-tile` and the shared `--icon-tile-*` tokens.
+- [ ] Cards and panels use the shared `Surface` primitive instead of one-off surface wrappers.
 - [ ] Colors, type, spacing, and radii come from tokens.
 - [ ] No mock/demo data was added inside a feature component.
 - [ ] Critical warnings and errors remain visible.

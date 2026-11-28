@@ -1,10 +1,20 @@
 "use client";
 
-import { Braces, Copy, MoreHorizontal, WrapText } from "lucide-react";
+import { Braces, Copy, MoreHorizontal, WrapText } from "@/components/ui/icons";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { codeLines } from "@/lib/mock-data";
+import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
-import { toast } from "@/stores/use-toast-store";
+import { toast } from "@/lib/toast";
+import { useShellStore } from "@/stores/use-shell-store";
 
 function escapeHtml(value: string) {
   return value
@@ -47,6 +57,9 @@ export function CodePane({
   className?: string;
   highlightLine?: number;
 }) {
+  const [wrap, setWrap] = useState(false);
+  const openSftp = useShellStore((state) => state.openSftp);
+
   return (
     <section className={cn("flex min-h-0 flex-col overflow-hidden bg-code", className)}>
       <div className="flex h-11 shrink-0 items-center gap-3 border-b border-terminal-border bg-terminal-raised px-3">
@@ -68,8 +81,12 @@ export function CodePane({
         <button
           type="button"
           onClick={() => {
-            navigator.clipboard.writeText(codeLines.join("\n"));
-            toast({ title: "Code copied", tone: "success" });
+            void copyText(codeLines.join("\n")).then((copied) =>
+              toast({
+                title: copied ? "Code copied" : "Copy failed",
+                tone: copied ? "success" : "warning",
+              }),
+            );
           }}
           className="rounded p-1 text-terminal-subtle transition-colors hover:bg-terminal-raised hover:text-terminal-text"
           aria-label="Copy code"
@@ -78,18 +95,59 @@ export function CodePane({
         </button>
         <button
           type="button"
-          className="rounded p-1 text-terminal-subtle transition-colors hover:bg-terminal-raised hover:text-terminal-text"
+          onClick={() => setWrap((value) => !value)}
+          aria-pressed={wrap}
+          className={cn(
+            "rounded p-1 transition-colors hover:bg-terminal-raised hover:text-terminal-text",
+            wrap ? "text-terminal-accent" : "text-terminal-subtle",
+          )}
           aria-label="Toggle word wrap"
         >
           <WrapText className="h-4 w-4" />
         </button>
-        <button
-          type="button"
-          className="rounded p-1 text-terminal-subtle transition-colors hover:bg-terminal-raised hover:text-terminal-text"
-          aria-label="More editor actions"
-        >
-          <MoreHorizontal className="h-4 w-4" />
-        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="rounded p-1 text-terminal-subtle transition-colors hover:bg-terminal-raised hover:text-terminal-text"
+              aria-label="More editor actions"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onSelect={() => {
+                void copyText(path).then((copied) =>
+                  toast({
+                    title: copied ? "Path copied" : "Copy failed",
+                    description: path,
+                    tone: copied ? "success" : "warning",
+                  }),
+                );
+              }}
+            >
+              Copy path
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                void copyText(codeLines.join("\n")).then((copied) =>
+                  toast({
+                    title: copied ? "File copied" : "Copy failed",
+                    description: path,
+                    tone: copied ? "success" : "warning",
+                  }),
+                );
+              }}
+            >
+              Copy file
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => openSftp()}>
+              Open in SFTP
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <div className="pd-scroll min-h-0 flex-1 py-2 font-mono text-[16px] leading-[1.7]">
@@ -108,7 +166,10 @@ export function CodePane({
                 {lineNumber}
               </span>
               <span
-                className="min-w-0 whitespace-pre pr-6 text-code-text"
+                className={cn(
+                  "min-w-0 pr-6 text-code-text",
+                  wrap ? "break-words whitespace-pre-wrap" : "whitespace-pre",
+                )}
                 dangerouslySetInnerHTML={{ __html: highlight(line) || " " }}
               />
             </div>

@@ -20,3 +20,19 @@ export function sumTrafficLabels(labels: string[]) {
   if (total >= TRAFFIC_UNITS.KB) return `${Math.round(total / TRAFFIC_UNITS.KB)} KB`;
   return `${total} B`;
 }
+
+export function formatLastUsed(value: string) {
+  if (!value || value === "never") return "never";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+  if (seconds < 60) return "just now";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return date.toLocaleDateString();
+}

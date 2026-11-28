@@ -1,8 +1,13 @@
 "use client";
 
-import { Info, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { AnimatedMenu } from "@/components/ui/animated-menu";
+import { Info, X } from "@/components/ui/icons";
+import { useState, type ReactNode } from "react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export function InfoTip({
@@ -17,81 +22,59 @@ export function InfoTip({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLSpanElement>(null);
-  const id = useId().replace(/:/g, "");
-  const tooltipId = `${id}-tooltip`;
-  const dialogId = `${id}-dialog`;
+  const [tooltipOpen, setTooltipOpen] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-
-    function handlePointerDown(event: MouseEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
-    }
-
-    window.addEventListener("mousedown", handlePointerDown);
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("mousedown", handlePointerDown);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
+  function close() {
+    setOpen(false);
+    setTooltipOpen(false);
+  }
 
   return (
-    <span ref={containerRef} className={cn("group relative inline-flex", className)}>
-      <button
-        type="button"
-        aria-label={`About ${label}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? dialogId : undefined}
-        aria-describedby={tooltipId}
-        onClick={() => setOpen((value) => !value)}
-        className="flex h-6 w-6 items-center justify-center rounded-full text-subtle transition-colors hover:bg-surface-hover hover:text-text focus-visible:bg-surface-hover"
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setOpen(true);
+        else close();
+      }}
+    >
+      <Tooltip
+        open={open ? false : tooltipOpen}
+        onOpenChange={setTooltipOpen}
       >
-        <Info className="h-4 w-4" />
-      </button>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={`About ${label}`}
+              className={cn(
+                "flex h-6 w-6 items-center justify-center rounded-full text-subtle transition-colors hover:bg-surface-hover hover:text-text focus-visible:bg-surface-hover focus-visible:text-text",
+                className,
+              )}
+            >
+              <Info className="h-4 w-4" />
+            </button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="top" align={align} className="pointer-events-none">
+          {children}
+        </TooltipContent>
+      </Tooltip>
 
-      <span
-        id={tooltipId}
-        role="tooltip"
-        className={cn(
-          "pointer-events-none absolute bottom-full z-50 mb-2 w-64 rounded-[8px] border border-border-strong bg-surface-raised p-3 text-left text-[16px] leading-6 text-muted opacity-0 shadow-[var(--shadow)] transition-opacity",
-          align === "end" ? "right-0" : "left-0",
-          !open && "group-hover:opacity-100 group-focus-within:opacity-100",
-        )}
-      >
-        {children}
-      </span>
-
-      <AnimatedMenu
-        open={open}
-        label={`${label} details`}
-        role="dialog"
-        id={dialogId}
-        align={align}
-        className="w-72 rounded-[10px] border border-border-strong bg-surface-raised p-3 shadow-[var(--shadow)]"
-      >
+      <PopoverContent side="top" align={align} className="w-72 p-3">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1 text-[16px] leading-6 text-muted">
             {children}
           </div>
           <button
             type="button"
-            onClick={() => setOpen(false)}
+            onClick={close}
             aria-label="Close info"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-subtle hover:bg-surface-hover hover:text-text"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-subtle transition-colors hover:bg-surface-hover hover:text-text focus-visible:bg-surface-hover focus-visible:text-text"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-      </AnimatedMenu>
-    </span>
+      </PopoverContent>
+    </Popover>
   );
 }

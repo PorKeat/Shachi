@@ -14,12 +14,12 @@ export type Section =
   | "sftp"
   | "terminal"
   | "databases"
-  | "git"
   | "docker"
   | "kubernetes"
   | "monitoring"
-  | "debug"
   | "ports"
+  | "logs"
+  | "known-hosts"
   | "settings";
 
 export type Theme = "dark" | "light";
@@ -37,7 +37,7 @@ function applyTheme(theme: Theme) {
     document.documentElement.dataset.theme = theme;
   }
   if (typeof window !== "undefined") {
-    window.localStorage.setItem("pengudeck-theme", theme);
+    window.localStorage.setItem("shachi-theme", theme);
   }
 }
 
@@ -69,6 +69,9 @@ interface ShellState {
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
   hydrateTheme: () => void;
+  motionEnabled: boolean;
+  setMotionEnabled: (enabled: boolean) => void;
+  hydrateMotion: () => void;
   terminalTheme: TerminalThemeId;
   setTerminalTheme: (theme: TerminalThemeId) => void;
   inspectorOpen: boolean;
@@ -80,6 +83,10 @@ interface ShellState {
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
   toggleCommand: () => void;
+  newHostOpen: boolean;
+  newHostSession: number;
+  openNewHost: () => void;
+  closeNewHost: () => void;
   activeConnectionId: string;
   setActiveConnectionId: (id: string) => void;
   sftpHostId: string | null;
@@ -88,10 +95,12 @@ interface ShellState {
   closeSftpTab: () => void;
   projectTabOpen: boolean;
   openProjectTab: () => void;
+  closeProjectTab: () => void;
   connectTo: (id: string) => void;
   openFiles: () => void;
   openSftp: (hostId?: string) => void;
   openTerminal: () => void;
+  closeTerminalTab: () => void;
   settingsSection: SettingsSection;
   setSettingsSection: (section: SettingsSection) => void;
   dockerTab: "containers" | "images" | "volumes" | "networks";
@@ -100,12 +109,6 @@ interface ShellState {
   setSelectedContainerId: (id: string) => void;
   selectedPodName: string;
   setSelectedPodName: (name: string) => void;
-  selectedGitPath: string;
-  setSelectedGitPath: (path: string) => void;
-  databaseTable: string;
-  setDatabaseTable: (name: string) => void;
-  activeDatabaseId: string;
-  setActiveDatabaseId: (id: string) => void;
 }
 
 export const useShellStore = create<ShellState>((set, get) => ({
@@ -126,6 +129,21 @@ export const useShellStore = create<ShellState>((set, get) => ({
     set({ section, sidebarOpen: true });
   },
 
+  motionEnabled: true,
+  setMotionEnabled: (motionEnabled) => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("shachi-motion", motionEnabled ? "on" : "off");
+    }
+    set({ motionEnabled });
+  },
+  hydrateMotion: () => {
+    if (typeof window === "undefined") return;
+    const saved =
+      window.localStorage.getItem("shachi-motion") ??
+      window.localStorage.getItem("pengudeck-motion");
+    set({ motionEnabled: saved !== "off" });
+  },
+
   theme: "dark",
   setTheme: (theme) => {
     const terminalTheme = terminalThemeForAppTheme(theme);
@@ -142,9 +160,15 @@ export const useShellStore = create<ShellState>((set, get) => ({
   },
   hydrateTheme: () => {
     if (typeof window === "undefined") return;
-    const saved = window.localStorage.getItem("pengudeck-theme");
+    const saved =
+      window.localStorage.getItem("shachi-theme") ??
+      window.localStorage.getItem("pengudeck-theme");
     const theme: Theme = saved === "light" ? "light" : "dark";
-    const savedTerminal = window.localStorage.getItem("pengudeck-terminal-theme");
+    let savedTerminal =
+      window.localStorage.getItem("shachi-terminal-theme") ??
+      window.localStorage.getItem("pengudeck-terminal-theme");
+    if (savedTerminal === "pengudeck-dark") savedTerminal = "shachi-dark";
+    if (savedTerminal === "pengudeck-light") savedTerminal = "shachi-light";
     let terminalTheme: TerminalThemeId = isTerminalThemeId(savedTerminal)
       ? savedTerminal
       : terminalThemeForAppTheme(theme);
@@ -156,11 +180,11 @@ export const useShellStore = create<ShellState>((set, get) => ({
     applyTerminalTheme(terminalTheme);
     set({ theme, terminalTheme });
   },
-  terminalTheme: "pengudeck-dark",
+  terminalTheme: "shachi-dark",
   setTerminalTheme: (terminalTheme) => {
     const selected = getTerminalTheme(terminalTheme);
     applyTerminalTheme(terminalTheme);
-    window.localStorage.setItem("pengudeck-terminal-theme", terminalTheme);
+    window.localStorage.setItem("shachi-terminal-theme", terminalTheme);
     if (selected.appTheme && selected.appTheme !== get().theme) {
       applyTheme(selected.appTheme);
       set({ theme: selected.appTheme, terminalTheme });
@@ -179,14 +203,34 @@ export const useShellStore = create<ShellState>((set, get) => ({
   commandOpen: false,
   setCommandOpen: (open) => set({ commandOpen: open }),
   toggleCommand: () => set((state) => ({ commandOpen: !state.commandOpen })),
+  newHostOpen: false,
+  newHostSession: 0,
+  openNewHost: () =>
+    set((state) => ({
+      newHostOpen: true,
+      newHostSession: state.newHostSession + 1,
+    })),
+  closeNewHost: () => set({ newHostOpen: false }),
 
-  activeConnectionId: "prod-api-01",
+  activeConnectionId: "",
   setActiveConnectionId: (id) => set({ activeConnectionId: id }),
   sftpHostId: null as string | null,
   sftpTabOpen: true,
   projectTabOpen: false,
   setSftpHostId: (sftpHostId) => set({ sftpHostId }),
   openProjectTab: () => set({ projectTabOpen: true }),
+  closeProjectTab: () => {
+    const active = get().section === "explorer";
+    const sftpOpen = get().sftpTabOpen;
+    set({
+      projectTabOpen: false,
+      ...(active
+        ? sftpOpen
+          ? { section: "sftp", sidebarOpen: false, inspectorOpen: false }
+          : { section: "connections", sidebarOpen: true, inspectorOpen: false }
+        : {}),
+    });
+  },
   closeSftpTab: () => {
     const active = get().section === "sftp";
     const projectOpen = get().projectTabOpen;
@@ -234,6 +278,15 @@ export const useShellStore = create<ShellState>((set, get) => ({
       inspectorOpen: false,
     });
   },
+  closeTerminalTab: () => {
+    const projectOpen = get().projectTabOpen;
+    const sftpOpen = get().sftpTabOpen;
+    set({
+      section: projectOpen ? "explorer" : sftpOpen ? "sftp" : "connections",
+      sidebarOpen: !projectOpen && !sftpOpen,
+      inspectorOpen: false,
+    });
+  },
 
   settingsSection: "appearance",
   setSettingsSection: (section) => set({ settingsSection: section }),
@@ -244,10 +297,4 @@ export const useShellStore = create<ShellState>((set, get) => ({
   setSelectedContainerId: (selectedContainerId) => set({ selectedContainerId }),
   selectedPodName: "api-7d8f9c6b5-4kx2m",
   setSelectedPodName: (selectedPodName) => set({ selectedPodName }),
-  selectedGitPath: "src/app/page.tsx",
-  setSelectedGitPath: (selectedGitPath) => set({ selectedGitPath }),
-  databaseTable: "users",
-  setDatabaseTable: (databaseTable) => set({ databaseTable }),
-  activeDatabaseId: "prod-postgres",
-  setActiveDatabaseId: (activeDatabaseId) => set({ activeDatabaseId }),
 }));

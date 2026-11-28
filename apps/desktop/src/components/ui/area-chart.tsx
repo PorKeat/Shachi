@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { Surface } from "@/components/ui/surface";
 import { cn } from "@/lib/utils";
 
 export function AreaChart({
@@ -10,6 +11,7 @@ export function AreaChart({
   unit = "%",
   color = "var(--accent)",
   height = 150,
+  fill = false,
   className,
 }: {
   data: number[];
@@ -18,6 +20,7 @@ export function AreaChart({
   unit?: string;
   color?: string;
   height?: number;
+  fill?: boolean;
   className?: string;
 }) {
   const id = useId().replace(/:/g, "");
@@ -44,8 +47,14 @@ export function AreaChart({
   const area = `${line} L${points[points.length - 1][0].toFixed(1)},${chartHeight - padding} L${points[0][0].toFixed(1)},${chartHeight - padding} Z`;
 
   return (
-    <div className={cn("rounded-[10px] bg-surface p-4", className)}>
-      <div className="mb-3 flex items-start justify-between gap-3">
+    <Surface
+      className={cn(
+        "p-4",
+        fill && "flex h-full min-h-0 flex-col",
+        className,
+      )}
+    >
+      <div className="mb-3 flex shrink-0 items-start justify-between gap-3">
         <div>
           <div className="font-mono text-[16px] uppercase tracking-[0.14em] text-subtle">
             {label}
@@ -61,7 +70,7 @@ export function AreaChart({
       </div>
       <svg
         viewBox={`0 0 ${width} ${chartHeight}`}
-        className="h-[120px] w-full"
+        className={cn("w-full", fill ? "min-h-0 flex-1" : "h-[120px]")}
         preserveAspectRatio="none"
         aria-hidden="true"
       >
@@ -95,6 +104,6 @@ export function AreaChart({
           vectorEffect="non-scaling-stroke"
         />
       </svg>
-    </div>
+    </Surface>
   );
 }

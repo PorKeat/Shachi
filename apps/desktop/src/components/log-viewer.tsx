@@ -1,13 +1,14 @@
 "use client";
 
-import { Download, Search, ScrollText } from "lucide-react";
+import { Download, Search, ScrollText } from "@/components/ui/icons";
 import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Status } from "@/components/ui/status";
 import { Switch } from "@/components/ui/switch";
 import { logLines, type LogLevel } from "@/lib/mock-data";
+import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
-import { toast } from "@/stores/use-toast-store";
+import { toast } from "@/lib/toast";
 
 const levels: Array<"ALL" | LogLevel> = ["ALL", "INFO", "WARN", "ERROR", "DEBUG"];
 
@@ -40,7 +41,7 @@ export function LogViewer({ compact = false }: { compact?: boolean }) {
       <div className="flex h-11 shrink-0 items-center gap-3 border-b border-border px-4">
         <ScrollText className="h-4 w-4 text-signal" />
         <span className="font-mono text-[16px] text-muted">/var/log/deploy.log</span>
-        <Badge variant="outline">streaming</Badge>
+        <Status tone="success" label="streaming" />
         <div className="flex-1" />
         <div className="flex items-center gap-1.5 text-[16px] text-subtle">
           Follow
@@ -48,7 +49,17 @@ export function LogViewer({ compact = false }: { compact?: boolean }) {
         </div>
         <button
           type="button"
-          onClick={() => toast({ title: "Log exported", description: "8 lines copied to the clipboard.", tone: "success" })}
+          onClick={() => {
+            void copyText(filtered.map((line) => `${line.time} ${line.level} ${line.source} ${line.message}`).join("\n")).then((copied) =>
+              toast({
+                title: copied ? "Log exported" : "Copy failed",
+                description: copied
+                  ? `${filtered.length} lines copied to the clipboard.`
+                  : "Clipboard access is unavailable.",
+                tone: copied ? "success" : "warning",
+              }),
+            );
+          }}
           className="rounded p-1 text-subtle transition-colors hover:bg-surface-hover hover:text-text"
           aria-label="Export log"
         >
@@ -62,6 +73,7 @@ export function LogViewer({ compact = false }: { compact?: boolean }) {
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            aria-label="Filter log lines"
             placeholder="Filter log lines..."
             className="h-10 pl-10 text-[16px]"
           />
@@ -75,7 +87,7 @@ export function LogViewer({ compact = false }: { compact?: boolean }) {
               className={cn(
                 "rounded-[6px] px-1.5 py-1 font-mono text-[16px] transition-colors",
                 filter === level
-                  ? "bg-accent/15 text-accent"
+                  ? "bg-accent/15 text-accent-strong"
                   : "text-subtle hover:bg-surface-hover hover:text-muted",
               )}
             >

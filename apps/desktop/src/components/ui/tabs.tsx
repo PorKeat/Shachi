@@ -1,16 +1,75 @@
 "use client";
 
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import * as React from "react";
+import { Tabs as TabsPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
+
+function Tabs({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Root>) {
+  return (
+    <TabsPrimitive.Root
+      data-slot="tabs"
+      className={cn("flex flex-col gap-0", className)}
+      {...props}
+    />
+  );
+}
+
+function TabsList({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.List>) {
+  return (
+    <TabsPrimitive.List
+      data-slot="tabs-list"
+      className={cn(
+        "inline-flex h-12 shrink-0 items-center gap-1 px-4 py-2 text-muted",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function TabsTrigger({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+  return (
+    <TabsPrimitive.Trigger
+      data-slot="tabs-trigger"
+      className={cn(
+        "relative inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3.5 text-base font-medium whitespace-nowrap text-muted transition-colors outline-none select-none hover:bg-surface-hover/50 hover:text-text focus-visible:ring-2 focus-visible:ring-accent/30 focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-40 data-[state=active]:bg-surface-hover data-[state=active]:text-text [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function TabsContent({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Content>) {
+  return (
+    <TabsPrimitive.Content
+      data-slot="tabs-content"
+      className={cn("min-h-0 flex-1 outline-none", className)}
+      {...props}
+    />
+  );
+}
 
 export interface TabItem {
   id: string;
   label: string;
-  icon?: ReactNode;
+  icon?: React.ReactNode;
   count?: number;
 }
 
-export function Tabs({
+export function TabsBar({
   items,
   value,
   onValueChange,
@@ -21,66 +80,23 @@ export function Tabs({
   onValueChange: (value: string) => void;
   className?: string;
 }) {
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  function handleKeyDown(
-    event: KeyboardEvent<HTMLButtonElement>,
-    index: number,
-  ) {
-    let nextIndex = index;
-    if (event.key === "ArrowRight") {
-      nextIndex = (index + 1) % items.length;
-    } else if (event.key === "ArrowLeft") {
-      nextIndex = (index - 1 + items.length) % items.length;
-    } else if (event.key === "Home") {
-      nextIndex = 0;
-    } else if (event.key === "End") {
-      nextIndex = items.length - 1;
-    } else {
-      return;
-    }
-    event.preventDefault();
-    onValueChange(items[nextIndex].id);
-    tabRefs.current[nextIndex]?.focus();
-  }
-
   return (
-    <div
-      role="tablist"
-      aria-orientation="horizontal"
-      className={cn("flex h-12 shrink-0 items-center gap-1 border-b border-border px-4", className)}
-    >
-      {items.map((item, index) => {
-        const active = item.id === value;
-        return (
-          <button
-            key={item.id}
-            ref={(node) => {
-              tabRefs.current[index] = node;
-            }}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            tabIndex={active ? 0 : -1}
-            onClick={() => onValueChange(item.id)}
-            onKeyDown={(event) => handleKeyDown(event, index)}
-            className={cn(
-              "flex h-full items-center gap-1.5 border-b-2 px-3.5 text-[16px] font-medium transition-colors",
-              active
-                ? "border-accent text-text"
-                : "border-transparent text-muted hover:text-text",
-            )}
-          >
+    <Tabs value={value} onValueChange={onValueChange} className={className}>
+      <TabsList>
+        {items.map((item) => (
+          <TabsTrigger key={item.id} value={item.id}>
             {item.icon}
             {item.label}
             {typeof item.count === "number" && (
-              <span className="rounded-[5px] bg-surface-hover px-1.5 py-0.5 text-[16px] text-subtle">
+              <span className="rounded-[5px] bg-surface-raised px-1.5 py-0.5 text-base text-subtle">
                 {item.count}
               </span>
             )}
-          </button>
-        );
-      })}
-    </div>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }
+
+export { Tabs, TabsList, TabsTrigger, TabsContent };

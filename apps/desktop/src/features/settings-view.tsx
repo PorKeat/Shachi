@@ -11,27 +11,28 @@ import {
   KeyRound,
   Keyboard,
   Moon,
-  Palette,
   RefreshCw,
   ShieldCheck,
-  SquareTerminal,
   Sun,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { useState, type ReactNode } from "react";
+import { motion } from "motion/react";
+import { useAppReducedMotion } from "@/components/motion-preference";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Kbd } from "@/components/ui/kbd";
 import { usePlatformShortcuts } from "@/hooks/use-platform-shortcuts";
 import { PageHeader } from "@/components/ui/page-header";
-import { Select } from "@/components/ui/select";
+import { SelectField as Select } from "@/components/ui/select-field";
+import { Status } from "@/components/ui/status";
+import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
+import { MOTION_EASE } from "@/lib/motion";
+import { settingsNav } from "@/lib/settings-nav";
 import { cn } from "@/lib/utils";
-import {
-  useShellStore,
-  type SettingsSection,
-} from "@/stores/use-shell-store";
-import { toast } from "@/stores/use-toast-store";
+import { useShellStore } from "@/stores/use-shell-store";
+import { toast } from "@/lib/toast";
 
 function SettingRow({
   label,
@@ -43,7 +44,7 @@ function SettingRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-6 border-b border-border py-3.5 last:border-b-0">
+    <div className="flex items-center justify-between gap-6 py-4">
       <div className="min-w-0">
         <div className="text-[16px] font-medium text-text">{label}</div>
         {description && (
@@ -65,13 +66,13 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[10px] bg-surface p-4">
+    <Surface className="p-4">
       <div className="mb-2">
         <h2 className="text-[18px] font-medium text-text">{title}</h2>
         {description && <p className="mt-0.5 text-[16px] text-subtle">{description}</p>}
       </div>
       {children}
-    </section>
+    </Surface>
   );
 }
 
@@ -97,7 +98,7 @@ function ThemeCard({
         className={cn(
           "h-20 rounded-[8px] border p-2",
           mode === "dark"
-            ? "border-white/10 bg-code"
+            ? "border-white/10 bg-[var(--preview-dark-surface)]"
             : "border-black/10 bg-[var(--preview-light-surface)]",
         )}
       >
@@ -128,8 +129,8 @@ function ThemeCard({
 function AppearanceSettings() {
   const theme = useShellStore((state) => state.theme);
   const setTheme = useShellStore((state) => state.setTheme);
-  const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
-  const [motion, setMotion] = useState(true);
+  const motionEnabled = useShellStore((state) => state.motionEnabled);
+  const setMotionEnabled = useShellStore((state) => state.setMotionEnabled);
   return (
     <div className="space-y-3">
       <Card title="Theme" description="Dark is the default for long remote sessions.">
@@ -138,46 +139,22 @@ function AppearanceSettings() {
           <ThemeCard active={theme === "light"} mode="light" onClick={() => setTheme("light")} />
         </div>
       </Card>
-      <Card title="Layout" description="Control how much information fits on screen.">
-        <SettingRow label="Density" description="Compact mode reduces row height across tables and lists.">
-          <div className="flex rounded-[8px] bg-surface-raised p-0.5">
-            {(["comfortable", "compact"] as const).map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setDensity(item)}
-                className={cn(
-                  "h-9 rounded-[5px] px-3 text-[16px] capitalize transition-colors",
-                  density === item ? "bg-accent/15 text-accent" : "text-subtle hover:text-text",
-                )}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-        </SettingRow>
+      <Card title="Interaction" description="Motion follows your system preference when reduced motion is enabled.">
         <SettingRow label="Motion" description="Animate panels, tabs, and the command palette.">
-          <Switch checked={motion} onCheckedChange={setMotion} label="Motion" />
+          <Switch
+            checked={motionEnabled}
+            onCheckedChange={setMotionEnabled}
+            label="Motion"
+          />
         </SettingRow>
       </Card>
-      <Card title="Accent" description="The primary accent is derived from the PenguDeck mark.">
-        <div className="flex items-center gap-2">
-          {[
-            { label: "Command blue", swatch: "bg-accent", selected: true },
-            { label: "Signal blue", swatch: "bg-signal" },
-            { label: "Ice blue", swatch: "bg-terminal-accent" },
-          ].map((color) => (
-            <span
-              key={color.label}
-              title={color.label}
-              className={cn(
-                "h-8 w-8 rounded-full border-2",
-                color.swatch,
-                color.selected ? "border-white/80" : "border-transparent",
-              )}
-            />
-          ))}
-          <span className="ml-2 font-mono text-[16px] text-subtle">command blue · default</span>
+      <Card title="Accent" description="Shachi uses one fixed steel-blue accent.">
+        <div className="flex items-center gap-3">
+          <span className="h-9 w-9 rounded-full border-2 border-white/80 bg-accent" />
+          <div>
+            <div className="text-[16px] font-medium text-text">Steel blue</div>
+            <div className="mt-0.5 text-[16px] text-subtle">Fixed interaction accent</div>
+          </div>
         </div>
       </Card>
     </div>
@@ -191,7 +168,7 @@ function TerminalSettings() {
   const [scrollback, setScrollback] = useState("10000");
   return (
     <div className="space-y-3">
-      <Card title="Terminal" description="Applies to every local and remote shell.">
+      <Card title="Terminal" description="Preview controls for local and remote shells. These do not apply to sessions yet.">
         <SettingRow label="Font size" description="JetBrains Mono is bundled for terminal and data.">
           <Select
             value={fontSize}
@@ -232,16 +209,16 @@ function TerminalSettings() {
           <Switch checked={copyOnSelect} onCheckedChange={setCopyOnSelect} label="Copy on select" />
         </SettingRow>
       </Card>
-      <Card title="Preview" description="The terminal preview follows the active theme.">
+      <Card title="Sample output" description="The terminal preview follows the active theme.">
         <div className="rounded-[10px] bg-code p-3 font-mono text-[16px] leading-6">
           <div>
-            <span className="text-terminal-success">deploy@prod-api-01</span>
+            <span className="text-terminal-success">deploy@server</span>
             <span className="text-terminal-subtle">:~$ </span>
-            <span className="text-terminal-text">pengudeck status</span>
+            <span className="text-terminal-text">shachi status</span>
           </div>
-          <div className="text-terminal-muted">● ssh connected 18ms</div>
-          <div className="text-terminal-muted">● docker 4 running</div>
-          <div className="text-terminal-success">● tunnels 3 active</div>
+          <div className="text-terminal-muted">ssh connected 18ms</div>
+          <div className="text-terminal-muted">docker 4 running</div>
+          <div className="text-terminal-success">tunnels 3 active</div>
         </div>
       </Card>
     </div>
@@ -249,32 +226,17 @@ function TerminalSettings() {
 }
 
 function SecuritySettings() {
-  const [hostKeys, setHostKeys] = useState(true);
-  const [readOnly, setReadOnly] = useState(true);
-  const [autoLock, setAutoLock] = useState("15");
   return (
     <div className="space-y-3">
       <Card title="Access" description="The secure defaults are on by default.">
         <SettingRow label="Verify host keys" description="Never trust an unknown SSH host automatically.">
-          <div className="flex items-center gap-2">
-            <Badge variant="success">required</Badge>
-            <Switch checked={hostKeys} onCheckedChange={setHostKeys} label="Verify host keys" />
-          </div>
+          <Status tone="success" label="required" />
         </SettingRow>
-        <SettingRow label="Read-only database sessions" description="New database sessions start in read-only mode.">
-          <Switch checked={readOnly} onCheckedChange={setReadOnly} label="Read-only database sessions" />
-        </SettingRow>
-        <SettingRow label="Auto-lock" description="Clear sensitive in-memory state after inactivity.">
-          <Select
-            value={autoLock}
-            onValueChange={setAutoLock}
-            options={["5", "15", "30", "60"].map((value) => ({
-              value,
-              label: `${value} min`,
-            }))}
-            label="Auto-lock"
-            className="font-mono"
-          />
+        <SettingRow
+          label="Database access"
+          description="Row editing and write queries are enabled."
+        >
+          <Badge variant="outline">read-write</Badge>
         </SettingRow>
       </Card>
       <Card title="Credential storage" description="Credentials never live in configuration files.">
@@ -310,7 +272,7 @@ const shortcuts = [
 function KeybindingSettings() {
   const { modifier } = usePlatformShortcuts();
   return (
-    <Card title="Keybindings" description="Keyboard-first navigation is part of the PenguDeck workflow.">
+    <Card title="Keybindings" description="Keyboard-first navigation is part of the Shachi workflow.">
       <div className="divide-y divide-border">
         {shortcuts.map(([label, key]) => (
           <div key={label} className="flex items-center justify-between py-2.5">
@@ -333,13 +295,13 @@ function KeybindingSettings() {
 function UpdatesSettings() {
   return (
     <div className="space-y-3">
-      <Card title="Version" description="PenguDeck desktop preview.">
+      <Card title="Version" description="Shachi desktop preview.">
         <div className="flex items-center justify-between rounded-[10px] bg-surface-raised p-3">
           <div>
             <div className="text-[18px] font-medium text-text">0.1.0</div>
             <div className="mt-0.5 font-mono text-[16px] text-subtle">preview · macOS arm64</div>
           </div>
-          <Badge variant="success">up to date</Badge>
+          <Status tone="success" label="up to date" />
         </div>
         <div className="mt-3 flex items-center justify-between">
           <div className="text-[16px] text-subtle">Channel</div>
@@ -361,20 +323,21 @@ function UpdatesSettings() {
 }
 
 function AboutSettings() {
+  const setSettingsSection = useShellStore((state) => state.setSettingsSection);
   return (
     <div className="space-y-3">
-      <Card title="About PenguDeck">
+      <Card title="About Shachi">
         <div className="flex items-center gap-3">
           <Image
-            src="/pengudeck-icon.png"
-            alt="PenguDeck"
+            src="/shachi-orca.png"
+            alt="Shachi"
             width={48}
             height={48}
             className="rounded-[10px] ring-1 ring-white/10"
           />
           <div>
-            <div className="text-[18px] font-semibold tracking-[-0.02em] text-text">
-              Pengu<span className="text-accent">Deck</span>
+            <div className="pd-wordmark text-[18px] text-text">
+              Sha<span className="text-accent">chi</span>
             </div>
             <div className="mt-0.5 text-[16px] text-subtle">
               The command deck for remote Linux.
@@ -383,7 +346,7 @@ function AboutSettings() {
           </div>
         </div>
         <p className="mt-3 text-[16px] leading-6 text-muted">
-          A unified desktop platform for SSH, files, terminals, databases, Git, Docker,
+          A unified desktop platform for SSH, files, terminals, databases, Docker,
           Kubernetes, monitoring, and port forwarding.
         </p>
       </Card>
@@ -400,13 +363,22 @@ function AboutSettings() {
               <button
                 key={item.label}
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  if (item.label === "Keyboard shortcuts") {
+                    setSettingsSection("keybindings");
+                    return;
+                  }
                   toast({
                     title: item.label,
-                    description: "This link is configured in the production build.",
+                    description:
+                      item.label === "Documentation"
+                        ? "Guides live in docs/ inside the repository."
+                        : item.label === "Release notes"
+                          ? "Shachi 0.1.0 preview · November 2026."
+                          : "MIT · Radix UI, shadcn/ui, Phosphor Icons, Motion, Sonner.",
                     tone: "info",
-                  })
-                }
+                  });
+                }}
                 className="flex items-center gap-2 rounded-[8px] bg-surface-raised px-2.5 py-2 text-left text-[16px] text-muted transition-colors hover:bg-surface-hover hover:text-text"
               >
                 <Icon className="h-4 w-4 text-subtle" />
@@ -421,39 +393,10 @@ function AboutSettings() {
   );
 }
 
-const settingsItems: Array<{
-  id: SettingsSection;
-  label: string;
-  icon: typeof Palette;
-}> = [
-  { id: "appearance", label: "Appearance", icon: Palette },
-  { id: "terminal", label: "Terminal", icon: SquareTerminal },
-  { id: "security", label: "Security", icon: ShieldCheck },
-  { id: "keybindings", label: "Keybindings", icon: Keyboard },
-  { id: "updates", label: "Updates", icon: Download },
-  { id: "about", label: "About", icon: Info },
-];
-
-const descriptions: Record<SettingsSection, string> = {
-  appearance: "Theme, layout, and motion.",
-  terminal: "Font, cursor, and terminal behavior.",
-  security: "Host verification, credentials, and session safety.",
-  keybindings: "Keyboard shortcuts for the command deck.",
-  updates: "Version and release channel.",
-  about: "About PenguDeck and its resources.",
-};
-
 export function SettingsView() {
   const section = useShellStore((state) => state.settingsSection);
-  const setSettingsSection = useShellStore((state) => state.setSettingsSection);
-  const titles: Record<SettingsSection, string> = {
-    appearance: "Appearance",
-    terminal: "Terminal",
-    security: "Security",
-    keybindings: "Keybindings",
-    updates: "Updates",
-    about: "About",
-  };
+  const reduceMotion = useAppReducedMotion();
+  const current = settingsNav.find((item) => item.id === section) ?? settingsNav[0];
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -461,62 +404,34 @@ export function SettingsView() {
         title="Settings"
         description="Appearance, terminal, security, and app behavior."
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => toast({ title: "Preferences saved", tone: "success" })}
-          >
-            <Check className="h-4 w-4" />
-            Save
-          </Button>
+          <Badge variant="outline">Auto-save</Badge>
         }
       />
-      <div className="flex min-h-0 flex-1">
-        <aside className="w-[200px] shrink-0 border-r border-border bg-sidebar/40 p-2">
-          <div className="space-y-0.5">
-            {settingsItems.map((item) => {
-              const Icon = item.icon;
-              const active = section === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSettingsSection(item.id)}
-                  className={cn(
-                    "flex h-10 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[16px] transition-colors",
-                    active
-                      ? "bg-surface-hover text-text"
-                      : "text-muted hover:bg-surface-hover/60 hover:text-text",
-                  )}
-                >
-                  <Icon
-                    className={cn(
-                      "h-4 w-4 shrink-0",
-                      active ? "text-text" : "text-subtle",
-                    )}
-                  />
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-        </aside>
-        <div className="pd-scroll min-w-0 flex-1 p-5">
-          <div className="mx-auto max-w-[760px]">
-            <h2 className="text-lg font-semibold leading-6 tracking-[-0.01em] text-text">
-              {titles[section]}
+      <div className="pd-scroll min-w-0 flex-1 p-5">
+        <motion.div
+          key={section}
+          initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={
+            reduceMotion
+              ? { duration: 0 }
+              : { duration: 0.2, ease: MOTION_EASE }
+          }
+          className="mx-auto max-w-[860px]"
+        >
+          <div className="mb-4">
+            <h2 className="text-[18px] font-semibold leading-6 tracking-[-0.01em] text-text">
+              {current.label}
             </h2>
-            <p className="mb-4 mt-1 text-[16px] text-subtle">
-              {descriptions[section]}
-            </p>
-            {section === "appearance" && <AppearanceSettings />}
-            {section === "terminal" && <TerminalSettings />}
-            {section === "security" && <SecuritySettings />}
-            {section === "keybindings" && <KeybindingSettings />}
-            {section === "updates" && <UpdatesSettings />}
-            {section === "about" && <AboutSettings />}
+            <p className="mt-1 text-[16px] text-subtle">{current.description}</p>
           </div>
-        </div>
+          {section === "appearance" && <AppearanceSettings />}
+          {section === "terminal" && <TerminalSettings />}
+          {section === "security" && <SecuritySettings />}
+          {section === "keybindings" && <KeybindingSettings />}
+          {section === "updates" && <UpdatesSettings />}
+          {section === "about" && <AboutSettings />}
+        </motion.div>
       </div>
     </div>
   );

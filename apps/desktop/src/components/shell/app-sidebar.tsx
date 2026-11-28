@@ -2,84 +2,312 @@
 
 import {
   Activity,
+  ArrowLeft,
   ArrowLeftRight,
   Boxes,
   Container,
   Database,
+  Fingerprint,
+  LoaderCircle,
+  ScrollText,
   Server,
   Settings,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+} from "@/components/ui/icons";
+import type { AppIcon } from "@/components/ui/icons";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { useAppReducedMotion } from "@/components/motion-preference";
+import { MOTION_EASE, MOTION_SPRING } from "@/lib/motion";
+import { useIsNativeBackend } from "@/hooks/use-is-native-backend";
+import { settingsNav } from "@/lib/settings-nav";
 import { cn } from "@/lib/utils";
+import { useCapabilityStore } from "@/stores/use-capability-store";
+import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useShellStore, type Section } from "@/stores/use-shell-store";
 
-const nav: Array<{ id: Section; label: string; icon: LucideIcon }> = [
+interface SidebarNavItem {
+  id: Section;
+  label: string;
+  icon: AppIcon;
+  checking?: boolean;
+}
+
+const workspaceNav: SidebarNavItem[] = [
   { id: "connections", label: "Hosts", icon: Server },
-  { id: "ports", label: "Port forwarding", icon: ArrowLeftRight },
   { id: "databases", label: "Databases", icon: Database },
-  { id: "docker", label: "Docker", icon: Container },
-  { id: "kubernetes", label: "Kubernetes", icon: Boxes },
-  { id: "monitoring", label: "Monitoring", icon: Activity },
+  { id: "known-hosts", label: "Known hosts", icon: Fingerprint },
+  { id: "logs", label: "Logs", icon: ScrollText },
 ];
 
 export function AppSidebar() {
+  const native = useIsNativeBackend();
   const section = useShellStore((state) => state.section);
   const setSection = useShellStore((state) => state.setSection);
+  const settingsSection = useShellStore((state) => state.settingsSection);
+  const setSettingsSection = useShellStore((state) => state.setSettingsSection);
+  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
+  const hosts = useConnectionsStore((state) => state.hosts);
+  const activeHost = hosts.find((host) => host.id === activeConnectionId);
+  const docker = useCapabilityStore(
+    (state) => state.probes[activeConnectionId]?.docker,
+  );
+  const kubernetes = useCapabilityStore(
+    (state) => state.probes[activeConnectionId]?.kubernetes,
+  );
+  const dockerChecking =
+    Boolean(activeHost) && (!docker || docker.status === "checking");
+  const dockerAvailable =
+    docker?.status === "ready" && docker.capability.available;
+  const kubernetesChecking =
+    Boolean(activeHost) && (!kubernetes || kubernetes.status === "checking");
+  const kubernetesAvailable =
+    kubernetes?.status === "ready" && kubernetes.capability.available;
+
+  const workspaceItems = workspaceNav.filter(
+    (item) => native || item.id !== "known-hosts",
+  );
+
+  const infrastructureNav: SidebarNavItem[] = [
+    { id: "ports", label: "Port forwarding", icon: ArrowLeftRight },
+    ...(dockerChecking
+      ? [
+          {
+            id: "docker" as const,
+            label: "Docker",
+            icon: Container,
+            checking: true,
+          },
+        ]
+      : dockerAvailable
+        ? [{ id: "docker" as const, label: "Docker", icon: Container }]
+        : []),
+    ...(kubernetesChecking
+      ? [
+          {
+            id: "kubernetes" as const,
+            label: "Kubernetes",
+            icon: Boxes,
+            checking: true,
+          },
+        ]
+      : kubernetesAvailable
+        ? [{ id: "kubernetes" as const, label: "Kubernetes", icon: Boxes }]
+        : []),
+    { id: "monitoring", label: "Monitoring", icon: Activity },
+  ];
+
+  const reduceMotion = useAppReducedMotion();
+  const indicatorTransition = reduceMotion ? { duration: 0 } : MOTION_SPRING;
+  const menuTransition = reduceMotion
+    ? { duration: 0 }
+    : { duration: 0.18, ease: MOTION_EASE };
+  const isSettings = section === "settings";
+
+  function renderNavItem(item: SidebarNavItem) {
+    const Icon = item.icon;
+    const active = section === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => setSection(item.id)}
+        aria-current={active && !item.checking ? "page" : undefined}
+        aria-label={
+          item.checking ? `${item.label}, checking availability` : undefined
+        }
+        disabled={item.checking}
+        className={cn(
+          "group relative flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[16px] transition-colors",
+          item.checking
+            ? "cursor-not-allowed text-subtle opacity-60"
+            : active
+              ? "text-text"
+              : "text-muted hover:bg-surface-hover/50 hover:text-text",
+        )}
+      >
+        {active && !item.checking && (
+          <motion.span
+            layoutId="sidebar-active"
+            className="absolute inset-0 rounded-[10px] bg-accent/[0.08]"
+            transition={indicatorTransition}
+          >
+            <span className="absolute top-1/2 left-1 h-4 w-[2px] -translate-y-1/2 rounded-full bg-accent" />
+          </motion.span>
+        )}
+        <Icon
+          className={cn(
+            "relative z-10 h-[18px] w-[18px] shrink-0 transition-colors",
+            active && !item.checking
+              ? "text-accent"
+              : "text-subtle group-hover:text-text",
+          )}
+        />
+        <span className="relative z-10 min-w-0 flex-1 truncate">
+          {item.label}
+        </span>
+        {item.id === "connections" && hosts.length > 0 && (
+          <span className="relative z-10 font-mono text-[16px] text-subtle">
+            {hosts.length}
+          </span>
+        )}
+        {item.checking && (
+          <LoaderCircle
+            aria-hidden="true"
+            className="relative z-10 h-4 w-4 animate-spin text-subtle"
+          />
+        )}
+      </button>
+    );
+  }
 
   return (
-    <aside className="animate-pd-sidebar flex w-[216px] shrink-0 flex-col border-r border-border bg-sidebar">
-      <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-2.5" aria-label="Main">
-        {nav.map((item) => {
-          const Icon = item.icon;
-          const active = section === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSection(item.id)}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex h-10 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[16px] transition-colors",
-                active
-                  ? "bg-surface-hover text-text"
-                  : "text-muted hover:bg-surface-hover/60 hover:text-text",
-              )}
-            >
-              <Icon
-                className={cn(
-                  "h-[18px] w-[18px] shrink-0",
-                  active ? "text-text" : "text-subtle",
-                )}
-                strokeWidth={1.8}
-              />
-              <span className="truncate">{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+    <LayoutGroup id="app-sidebar">
+      <aside className="flex h-full w-[232px] shrink-0 flex-col bg-sidebar">
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <AnimatePresence initial={false} mode="popLayout">
+            {isSettings ? (
+              <motion.div
+                key="settings-menu"
+                initial={reduceMotion ? false : { opacity: 0, x: 8 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 8 }}
+                transition={menuTransition}
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                <div className="px-3 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setSection("connections")}
+                    aria-label="Back to app menu"
+                    className="group flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[16px] text-muted transition-colors hover:bg-surface-hover/50 hover:text-text"
+                  >
+                    <ArrowLeft className="h-[18px] w-[18px] shrink-0 text-subtle transition-colors group-hover:text-text" />
+                    Back
+                  </button>
+                </div>
+                <div className="mx-3 my-2 h-px bg-border" />
+                <div
+                  className="pd-scroll min-h-0 flex-1 space-y-0.5 px-3 pb-3"
+                  role="navigation"
+                  aria-label="Settings"
+                >
+                  {settingsNav.map((item) => {
+                    const Icon = item.icon;
+                    const active = settingsSection === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSettingsSection(item.id)}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "group relative flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[16px] transition-colors",
+                          active
+                            ? "text-text"
+                            : "text-muted hover:bg-surface-hover/50 hover:text-text",
+                        )}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="settings-sidebar-active"
+                            className="absolute inset-0 rounded-[10px] bg-accent/[0.08]"
+                            transition={indicatorTransition}
+                          >
+                            <span className="absolute top-1/2 left-1 h-4 w-[2px] -translate-y-1/2 rounded-full bg-accent" />
+                          </motion.span>
+                        )}
+                        <Icon
+                          className={cn(
+                            "relative z-10 h-[18px] w-[18px] shrink-0",
+                            active
+                              ? "text-accent"
+                              : "text-subtle group-hover:text-text",
+                          )}
+                        />
+                        <span className="relative z-10 truncate">
+                          {item.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="main-menu"
+                initial={reduceMotion ? false : { opacity: 0, x: -8 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -8 }}
+                transition={menuTransition}
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                <nav
+                  className="pd-scroll flex-1 overflow-y-auto px-3 py-3"
+                  aria-label="Main"
+                  aria-busy={dockerChecking || kubernetesChecking}
+                >
+                  <div
+                    role="group"
+                    aria-labelledby="workspace-nav-label"
+                  >
+                    <div
+                      id="workspace-nav-label"
+                      className="mb-1.5 flex items-center gap-2 px-3"
+                    >
+                      <span className="font-mono text-[16px] font-medium tracking-[0.12em] text-subtle uppercase">
+                        Workspace
+                      </span>
+                    </div>
+                    <div className="space-y-0.5">
+                      {workspaceItems.map(renderNavItem)}
+                    </div>
+                  </div>
 
-      <div className="border-t border-border p-2">
-        <button
-          type="button"
-          onClick={() => setSection("settings")}
-          aria-current={section === "settings" ? "page" : undefined}
-          className={cn(
-            "flex h-10 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[16px] transition-colors",
-            section === "settings"
-              ? "bg-surface-hover text-text"
-              : "text-muted hover:bg-surface-hover/60 hover:text-text",
-          )}
-        >
-          <Settings
-            className={cn(
-              "h-[18px] w-[18px] shrink-0",
-              section === "settings" ? "text-text" : "text-subtle",
+                  <div
+                    className="mt-5"
+                    role="group"
+                    aria-labelledby="infrastructure-nav-label"
+                  >
+                    <div
+                      id="infrastructure-nav-label"
+                      className="mb-1.5 flex items-center gap-2 px-3"
+                    >
+                      <span className="font-mono text-[16px] font-medium tracking-[0.12em] text-subtle uppercase">
+                        Infrastructure
+                      </span>
+                    </div>
+                    <div className="space-y-0.5">
+                      {infrastructureNav.map(renderNavItem)}
+                    </div>
+                  </div>
+                </nav>
+
+                <div className="p-3">
+                  <button
+                    type="button"
+                    onClick={() => setSection("settings")}
+                    className="group flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[16px] text-muted transition-colors hover:bg-surface-hover/50 hover:text-text"
+                  >
+                    <Settings className="h-[18px] w-[18px] shrink-0 text-subtle transition-colors group-hover:text-text" />
+                    <span>Settings</span>
+                  </button>
+                </div>
+              </motion.div>
             )}
-            strokeWidth={1.8}
-          />
-          Settings
-        </button>
-      </div>
-    </aside>
+          </AnimatePresence>
+        </div>
+        <span className="sr-only" role="status">
+          {dockerChecking || kubernetesChecking
+            ? [
+                dockerChecking ? "Checking Docker availability." : "",
+                kubernetesChecking
+                  ? "Checking Kubernetes availability."
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" ")
+            : ""}
+        </span>
+      </aside>
+    </LayoutGroup>
   );
 }

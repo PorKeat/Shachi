@@ -1,0 +1,16 @@
+{
+  "identifier": "default",
+  "description": "Default capability for the Shachi main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-backend-info",
+    "allow-known-hosts-list",
+    "allow-ssh-test-connection",
+    "allow-ssh-probe-capabilities",
+    "allow-ssh-session-open",
+    "allow-ssh-session-write",
+    "allow-ssh-session-resize",
+    "allow-ssh-session-close"
+  ]
+}

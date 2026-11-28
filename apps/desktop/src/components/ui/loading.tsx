@@ -1,32 +1,8 @@
-import { LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 
-export function Spinner({
-  className,
-  label = "Loading",
-}: {
-  className?: string;
-  label?: string;
-}) {
-  return (
-    <span className="inline-flex items-center justify-center" role="status">
-      <LoaderCircle
-        className={cn("h-4 w-4 animate-spin text-accent", className)}
-        aria-hidden="true"
-      />
-      <span className="sr-only">{label}</span>
-    </span>
-  );
-}
-
-export function Skeleton({ className }: { className?: string }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={cn("pd-skeleton rounded-[8px]", className)}
-    />
-  );
-}
+export { Skeleton, Spinner };
 
 export function LoadingState({
   label,
@@ -46,8 +22,8 @@ export function LoadingState({
       aria-busy="true"
       aria-live="polite"
     >
-      <span className="pd-icon-tile flex h-12 w-12 items-center justify-center rounded-[8px]">
-        <LoaderCircle className="h-5 w-5 animate-spin text-accent" />
+      <span className="pd-icon-tile flex h-12 w-12 items-center justify-center rounded-[14px]">
+        <Spinner className="h-5 w-5" />
       </span>
       <div>
         <div className="text-[18px] font-medium text-text">{label}</div>

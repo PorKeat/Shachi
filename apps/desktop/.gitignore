@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Tauri generated schemas
+/src-tauri/gen/schemas/
+
+# Playwright
+/playwright-report/
+/test-results/
+/blob-report/

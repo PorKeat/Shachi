@@ -1,11 +1,12 @@
 "use client";
 
 import {
-  MoreHorizontal,
+  Copy,
+  FolderSync,
   ScrollText,
   SplitSquareHorizontal,
   SquareTerminal,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { useState } from "react";
 import { Panel, PanelGroup } from "react-resizable-panels";
 import { CodePane } from "@/components/code-pane";
@@ -13,20 +14,28 @@ import { FileTree } from "@/components/file-tree";
 import { LogViewer } from "@/components/log-viewer";
 import { TerminalPane } from "@/components/terminal-pane";
 import { Badge } from "@/components/ui/badge";
+import { PopoverMenu, PopoverMenuItem } from "@/components/ui/popover-menu";
 import { ResizeHandle } from "@/components/ui/resize-handle";
 import { Button } from "@/components/ui/button";
-import { StatusDot } from "@/components/ui/status-dot";
-import { connections } from "@/lib/mock-data";
+import { Status, connectionTone } from "@/components/ui/status";
+
+import { copyText } from "@/lib/clipboard";
+import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useShellStore } from "@/stores/use-shell-store";
-import { toast } from "@/stores/use-toast-store";
+import { toast } from "@/lib/toast";
 
 type BottomPanel = "terminal" | "logs";
 
 export function WorkspaceView() {
   const section = useShellStore((state) => state.section);
   const activeConnectionId = useShellStore((state) => state.activeConnectionId);
-  const connection = connections.find((item) => item.id === activeConnectionId);
+  const hosts = useConnectionsStore((state) => state.hosts);
+  const connection = hosts.find((item) => item.id === activeConnectionId);
+  const openSftp = useShellStore((state) => state.openSftp);
+  const openTerminal = useShellStore((state) => state.openTerminal);
   const [bottomPanel, setBottomPanel] = useState<BottomPanel>("terminal");
+  const [split, setSplit] = useState(false);
+  const [selectedPath, setSelectedPath] = useState("src/app/page.tsx");
 
   if (section === "terminal") {
     return <TerminalPane className="h-full" minimal />;
@@ -34,20 +43,24 @@ export function WorkspaceView() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
+      <div className="flex h-14 shrink-0 items-center justify-between gap-3 px-4">
         <div className="flex min-w-0 items-center gap-2">
-          <StatusDot
-            status={connection?.status ?? "offline"}
-            pulse={connection?.status === "online"}
-          />
           <span className="truncate text-[16px] font-medium text-text">
-            {connection?.name ?? "No host"}
+            {connection?.name ?? "Local workspace"}
           </span>
-          <Badge variant="outline" className="hidden font-mono sm:inline-flex">
-            {connection?.user}@{connection?.host}
-          </Badge>
+          {connection && (
+            <>
+              <Status
+                tone={connectionTone(connection.status)}
+                label={connection.status}
+              />
+              <Badge variant="outline" className="hidden font-mono sm:inline-flex">
+                {connection.user}@{connection.host}
+              </Badge>
+            </>
+          )}
           {connection?.status === "degraded" && (
-            <Badge variant="warning">degraded</Badge>
+            <Status tone="warning" label="degraded" />
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -78,38 +91,49 @@ export function WorkspaceView() {
             </button>
           </div>
           <Button
-            variant="ghost"
+            variant={split ? "secondary" : "ghost"}
             size="sm"
-            onClick={() =>
-              toast({
-                title: "Split editor",
-                description: "Editor splitting arrives with the workspace engine.",
-                tone: "info",
-              })
-            }
+            onClick={() => setSplit((value) => !value)}
+            aria-pressed={split}
           >
             <SplitSquareHorizontal className="h-4 w-4" />
-            Split
+            {split ? "Unsplit" : "Split"}
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-9 w-9"
-            aria-label="More workspace actions"
-          >
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
+          <PopoverMenu label="More workspace actions" align="end">
+            <PopoverMenuItem
+              icon={Copy}
+              onClick={() => {
+                void copyText("shachi/feat/remote-workspace").then((copied) =>
+                  toast({
+                    title: copied ? "Workspace path copied" : "Copy failed",
+                    tone: copied ? "success" : "warning",
+                  }),
+                );
+              }}
+            >
+              Copy workspace path
+            </PopoverMenuItem>
+            <PopoverMenuItem icon={FolderSync} onClick={() => openSftp()}>
+              Open SFTP
+            </PopoverMenuItem>
+            <PopoverMenuItem icon={SquareTerminal} onClick={() => openTerminal()}>
+              Open terminal
+            </PopoverMenuItem>
+          </PopoverMenu>
         </div>
       </div>
 
       <PanelGroup
         direction="horizontal"
-        autoSaveId="pengudeck-project-horizontal"
+        autoSaveId="shachi-project-horizontal"
         className="min-h-0 flex-1"
       >
         <Panel defaultSize={22} minSize={16} maxSize={34} className="min-h-0">
           <div className="h-full border-r border-border">
-            <FileTree />
+            <FileTree
+              selectedPath={selectedPath}
+              onSelectFile={(path) => setSelectedPath(path)}
+            />
           </div>
         </Panel>
 
@@ -118,19 +142,33 @@ export function WorkspaceView() {
         <Panel minSize={50} className="min-h-0">
           <PanelGroup
             direction="vertical"
-            autoSaveId="pengudeck-project-vertical"
+            autoSaveId="shachi-project-vertical"
             className="h-full"
           >
             <Panel defaultSize={68} minSize={35} className="min-h-0">
-              <CodePane />
+              {split ? (
+                <PanelGroup direction="horizontal" className="h-full">
+                  <Panel defaultSize={55} minSize={30} className="min-h-0">
+                    <CodePane path={selectedPath} />
+                  </Panel>
+                  <ResizeHandle />
+                  <Panel defaultSize={45} minSize={30} className="min-h-0">
+                    <CodePane path="src/lib/workspace.ts" highlightLine={12} />
+                  </Panel>
+                </PanelGroup>
+              ) : (
+                <CodePane path={selectedPath} />
+              )}
             </Panel>
             <ResizeHandle direction="vertical" />
             <Panel defaultSize={32} minSize={20} className="min-h-0">
-              {bottomPanel === "terminal" ? (
-                <TerminalPane compact />
-              ) : (
-                <LogViewer compact />
-              )}
+              <div key={bottomPanel} className="animate-pd-fade h-full">
+                {bottomPanel === "terminal" ? (
+                  <TerminalPane compact />
+                ) : (
+                  <LogViewer compact />
+                )}
+              </div>
             </Panel>
           </PanelGroup>
         </Panel>

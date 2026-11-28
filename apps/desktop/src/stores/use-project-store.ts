@@ -68,6 +68,8 @@ interface ProjectState {
   projects: Project[];
   currentProjectId: string;
   dialog: ProjectDialog;
+  dialogOpen: boolean;
+  dialogSession: number;
   dialogProjectId: string;
   setCurrentProject: (id: string) => void;
   openCreate: () => void;
@@ -81,16 +83,25 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   projects: defaultProjects,
   currentProjectId: "personal",
   dialog: null,
+  dialogOpen: false,
+  dialogSession: 0,
   dialogProjectId: "personal",
   setCurrentProject: (currentProjectId) => set({ currentProjectId }),
   openCreate: () =>
-    set({ dialog: "create", dialogProjectId: get().currentProjectId }),
+    set((state) => ({
+      dialog: "create",
+      dialogOpen: true,
+      dialogSession: state.dialogSession + 1,
+      dialogProjectId: state.currentProjectId,
+    })),
   openInvite: (projectId) =>
-    set({
+    set((state) => ({
       dialog: "invite",
-      dialogProjectId: projectId ?? get().currentProjectId,
-    }),
-  closeDialog: () => set({ dialog: null }),
+      dialogOpen: true,
+      dialogSession: state.dialogSession + 1,
+      dialogProjectId: projectId ?? state.currentProjectId,
+    })),
+  closeDialog: () => set({ dialogOpen: false }),
   createProject: (name) => {
     const project: Project = {
       id: `project-${Date.now()}`,
@@ -101,7 +112,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set((state) => ({
       projects: [...state.projects, project],
       currentProjectId: project.id,
-      dialog: null,
+      dialogOpen: false,
     }));
   },
   inviteMember: (email) => {

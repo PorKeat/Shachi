@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Outfit } from "next/font/google";
 import { APP_THEME_COLOR } from "@/lib/app-theme";
 import "./globals.css";
 
@@ -15,16 +15,24 @@ const jetBrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const themeScript = `(function(){try{var t=localStorage.getItem("pengudeck-theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){document.documentElement.dataset.theme="dark";}})();`;
+const outfit = Outfit({
+  subsets: ["latin"],
+  variable: "--font-outfit",
+  display: "swap",
+});
+
+const themeScript = `(function(){try{var t=localStorage.getItem("shachi-theme")||localStorage.getItem("pengudeck-theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){document.documentElement.dataset.theme="dark";}})();`;
+
+const platformScript = `(function(){try{var d=document.documentElement;d.dataset.platform=/Mac/.test(navigator.userAgent)||/Mac/.test(navigator.platform)?"macos":"other";d.dataset.native=window.isTauri?"true":"false";}catch(e){}})();`;
 
 export const metadata: Metadata = {
-  applicationName: "PenguDeck",
+  applicationName: "Shachi",
   title: {
-    default: "PenguDeck",
-    template: "%s · PenguDeck",
+    default: "Shachi — SSH Command Deck",
+    template: "%s · Shachi",
   },
   description:
-    "The command deck for remote Linux. SSH, files, databases, Docker, Kubernetes, and monitoring in one desktop app.",
+    "Shachi is an SSH command deck for remote Linux: terminals, files, databases, Docker, Kubernetes, and monitoring in one desktop app.",
   icons: {
     icon: [
       { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
@@ -47,10 +55,11 @@ export default function RootLayout({
       lang="en"
       data-theme="dark"
       suppressHydrationWarning
-      className={`${inter.variable} ${jetBrainsMono.variable}`}
+      className={`${inter.variable} ${jetBrainsMono.variable} ${outfit.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: platformScript }} />
       </head>
       <body className="h-dvh overflow-hidden antialiased">{children}</body>
     </html>

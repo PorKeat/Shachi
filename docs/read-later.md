@@ -4,11 +4,11 @@ A condensed version of the [documentation](./README.md). Skim this to refresh th
 
 ## What It Is
 
-PenguDeck is a lightweight, cross-platform desktop app for working on remote Linux servers: files, terminal, databases, Git, Docker, Kubernetes, debugging, monitoring, and port forwarding — all in one place.
+Shachi is a lightweight, cross-platform desktop app for working on remote Linux servers: files, terminal, databases, Docker, Kubernetes, monitoring, and port forwarding — all in one place.
 
 **Connect once. Develop, manage, monitor, and troubleshoot remotely.**
 
-## The 10 Features
+## The 8 Features
 
 | #  | Feature                | Highlights                                                        |
 | -- | ---------------------- | ----------------------------------------------------------------- |
@@ -16,12 +16,10 @@ PenguDeck is a lightweight, cross-platform desktop app for working on remote Lin
 | 2  | Remote File Explorer   | Browse, edit, upload/download, search, watch, open as workspace   |
 | 3  | Integrated Terminal    | Interactive shells, multiple sessions, resize, lifecycle mgmt     |
 | 4  | Database Management    | PostgreSQL, MySQL/MariaDB, MongoDB, Redis, SSH tunnels, SQL editor |
-| 5  | Git Integration        | Branches, commits, status, history, diffs                         |
-| 6  | Docker Management      | Containers, images, volumes, networks, logs, container terminal   |
-| 7  | Kubernetes Management  | Cluster/namespace explorer, pods, logs, YAML, events, monitoring  |
-| 8  | Remote Debugging       | DAP integration, port forwarding, process inspection              |
-| 9  | Infrastructure Monitor | CPU, memory, disk, network, processes, health overview            |
-| 10 | Port Forwarding        | Local↔remote, multiple sessions, conflict detection               |
+| 5  | Docker Management      | Containers, images, volumes, networks, logs, container terminal   |
+| 6  | Kubernetes Management  | Cluster/namespace explorer, pods, logs, YAML, events, monitoring  |
+| 7  | Infrastructure Monitor | CPU, memory, disk, network, processes, health overview            |
+| 8  | Port Forwarding        | Local↔remote, multiple sessions, conflict detection               |
 
 ## Architecture in One Line
 
@@ -38,37 +36,53 @@ UI → Next.js/React frontend → Tauri 2 IPC → Rust backend → SSH/SFTP/TCP 
 
 ## Stack at a Glance
 
-| Layer           | Choice                                   |
-| --------------- | ---------------------------------------- |
-| Desktop         | Tauri 2 + Rust                           |
-| Frontend        | Next.js App Router + React + TypeScript  |
-| Styling / UI    | Tailwind CSS v4, shadcn/ui, Base UI      |
-| Motion / Polish | Motion, React Bits, Aceternity (sparingly) |
-| Icons           | Lucide                                   |
-| State / Data    | Zustand, TanStack Query, TanStack Table  |
-| Forms / Charts  | React Hook Form + Zod, Recharts          |
-| Local storage   | SQLite                                   |
-| Secrets         | Tauri Stronghold / OS keychain           |
-| Testing         | Vitest, Playwright, Cargo Test           |
-| Tooling         | pnpm, ESLint, Prettier, Tauri Bundler    |
+| Layer           | Choice                                         |
+| --------------- | ---------------------------------------------- |
+| Desktop         | Tauri 2 + Rust + Tokio                         |
+| SSH             | `russh` + `russh-sftp` (fallback `ssh2`/OpenSSH) |
+| IPC             | Tauri commands + channels/events               |
+| Frontend        | Next.js App Router + React + TypeScript        |
+| Terminal        | xterm.js + `portable-pty`                      |
+| Editor          | CodeMirror 6                                   |
+| Styling / UI    | Tailwind CSS v4, shadcn/ui, Radix UI            |
+| Motion / Polish | Motion                                         |
+| Icons           | Phosphor Icons                                 |
+| State / Data    | Zustand, Tauri commands                        |
+| Remote DB       | `sqlx`, `redis`, `mongodb` over SSH tunnels    |
+| Local storage   | SQLite                                         |
+| Secrets         | Tauri Stronghold / OS keychain                 |
+| Testing         | Playwright, Cargo Test                         |
+| Tooling         | pnpm, ESLint, `cargo clippy`, Tauri Bundler    |
 
 ## Security Non-Negotiables
 
 - Verify SSH host keys; never auto-trust unknown hosts.
+- Use a maintained SSH transport; never implement SSH cryptography in application code.
 - Never store or log plaintext credentials; use OS keychain/Stronghold.
 - Clear secrets from memory when sessions end.
 - Keep interactive terminals separate from structured command execution.
 - Validate all IPC input in Rust; strict capabilities and CSP.
-- Read-only DB mode, query timeouts, confirmation for destructive actions.
+- Require confirmation for destructive queries and row changes; support read-only mode where available.
 - Close tunnels when their session ends; restrict forwarding destinations.
+- Use one SSH connection per host and multiplex channels over it.
+
+## Remote-Light Contract
+
+- No agent, daemon, or persistent helper on the remote server.
+- One SSH TCP connection per host; one PTY per open terminal.
+- No remote commands while the app or panel is hidden.
+- Monitoring is batched `/proc` sampling at 5-second-or-slower intervals while visible.
+- Docker/Kubernetes refresh on demand or on a slow interval.
+- Database clients run locally through SSH tunnels.
+- SFTP and logs stream with bounded buffers; terminal scrollback is limited.
 
 ## Roadmap
 
 1. **Foundation** — Tauri/Next.js/Rust setup, secure IPC, SSH auth, profiles, sessions.
 2. **Remote Development** — Filesystem, terminal, file ops, port forwarding, workspaces.
 3. **Database Management** — Connections, SSH tunnels, explorers, SQL editor, history.
-4. **Infrastructure** — Git, Docker, Kubernetes, monitoring.
-5. **Advanced DX** — Remote debugging, sync, recovery, performance, UX.
+4. **Infrastructure** — Docker, Kubernetes, monitoring.
+5. **Advanced DX** — Sync, recovery, performance, UX.
 6. **Production** — Security/cross-platform testing, benchmarks, docs, packaging.
 
 ## Rules to Code By
@@ -85,4 +99,4 @@ UI → Next.js/React frontend → Tauri 2 IPC → Rust backend → SSH/SFTP/TCP 
 
 ## Definition of Done
 
-Spec matched • Errors handled & cleaned up • Security satisfied • Tests pass • Nothing broken • Docs updated • Performance acceptable • No extra permissions/dependencies.
+Spec matched • Errors handled & cleaned up • Security satisfied • Tests pass • Nothing broken • Docs updated • Remote load and local memory measured • No extra permissions/dependencies.

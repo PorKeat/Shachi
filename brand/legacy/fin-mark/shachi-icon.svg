@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#18243A" />
+      <stop offset="1" stop-color="#090F1A" />
+    </linearGradient>
+    <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6F9FF" />
+      <stop offset="0.55" stop-color="#D5DFEC" />
+      <stop offset="1" stop-color="#A7B4C8" />
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6FA5FF" />
+      <stop offset="1" stop-color="#2C4E85" />
+    </linearGradient>
+    <linearGradient id="graphite" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#354156" />
+      <stop offset="1" stop-color="#111823" />
+    </linearGradient>
+    <clipPath id="tile">
+      <rect x="0" y="0" width="1024" height="1024" rx="224" />
+    </clipPath>
+    <clipPath id="fin">
+      <path d="M452 712
+               C488 588 536 446 598 286
+               C626 392 652 514 702 624
+               C724 664 748 692 776 712
+               C702 722 640 716 580 724
+               C534 730 490 728 452 712 Z" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#bg)" />
+    <rect x="8" y="8" width="1008" height="1008" rx="216" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="12" />
+    <path d="M0 180 C240 80 520 80 1024 180 L1024 0 L0 0 Z" fill="#FFFFFF" opacity="0.035" />
+
+    <!-- Dorsal fin -->
+    <path
+      d="M452 712
+         C488 588 536 446 598 286
+         C626 392 652 514 702 624
+         C724 664 748 692 776 712
+         C702 722 640 716 580 724
+         C534 730 490 728 452 712 Z"
+      fill="url(#silver)"
+    />
+    <g clip-path="url(#fin)">
+      <path
+        d="M612 340 C648 470 684 590 772 720 L1024 720 L1024 280 Z"
+        fill="url(#graphite)"
+        opacity="0.32"
+      />
+      <path d="M470 720 C520 600 552 476 598 310" fill="none" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="10" stroke-linecap="round" />
+    </g>
+
+    <!-- Command chevron -->
+    <path d="M572 506 L616 532 L572 558" fill="none" stroke="#0B1220" stroke-width="20" stroke-linecap="square" stroke-linejoin="miter" />
+
+    <!-- Steel-blue wave -->
+    <path
+      d="M140 752
+         C280 690 422 808 560 748
+         C700 688 812 734 884 776
+         L884 844
+         C762 802 682 794 560 838
+         C420 890 280 812 140 852 Z"
+      fill="url(#steel)"
+      opacity="0.94"
+    />
+    <path
+      d="M140 752 C280 690 422 808 560 748 C700 688 812 734 884 776"
+      fill="none"
+      stroke="#C9DCFF"
+      stroke-opacity="0.6"
+      stroke-width="8"
+      stroke-linecap="round"
+    />
+    <path
+      d="M140 852 C280 812 420 890 560 838 C682 794 762 802 884 844"
+      fill="none"
+      stroke="#0B1220"
+      stroke-opacity="0.35"
+      stroke-width="14"
+      stroke-linecap="round"
+    />
+  </g>
+</svg>

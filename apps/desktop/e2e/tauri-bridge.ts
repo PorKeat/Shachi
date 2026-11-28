@@ -1,0 +1,572 @@
+import type { Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+
+export interface E2EHost {
+  id: string;
+  name: string;
+  host: string;
+  user: string;
+  port: number;
+  status: "online" | "degraded" | "offline";
+  group: string;
+  tags: string[];
+  latency: number;
+  os: string;
+  region: string;
+  uptime: string;
+  cpu: number;
+  memory: number;
+  disk: number;
+  lastUsed: string;
+  fingerprint: string;
+  shell: string;
+  capabilities: {
+    docker: { available: boolean; version?: string };
+    kubernetes: {
+      available: boolean;
+      version?: string;
+      context?: string;
+      namespace?: string;
+    };
+  };
+}
+
+export interface E2ESnippet {
+  id: string;
+  label: string;
+  command: string;
+}
+
+export interface E2EKnownHost {
+  host: string;
+  keyType: string;
+  fingerprint: string;
+  hashed: boolean;
+  marker?: string;
+  line: number;
+}
+
+export interface E2ECapability {
+  docker: { available: boolean; version?: string };
+  kubernetes: {
+    available: boolean;
+    version?: string;
+    context?: string;
+    namespace?: string;
+  };
+}
+
+export interface E2EScenario {
+  native?: boolean;
+  hosts?: E2EHost[];
+  folders?: string[];
+  snippets?: E2ESnippet[];
+  capabilities?: Record<string, E2ECapability | { error: string }>;
+  capabilityDelayMs?: number;
+  knownHosts?: {
+    path: string;
+    entries: E2EKnownHost[];
+    truncated: boolean;
+  };
+  verification?: {
+    ok: boolean;
+    message?: string;
+    delayMs?: number;
+  };
+  session?: {
+    welcome?: string;
+    authFailure?: string;
+    immediateExit?: {
+      code: number;
+      message: string;
+      beforeOpen?: boolean;
+    };
+    startDelayMs?: number;
+    echo?: boolean;
+  };
+}
+
+export interface BridgeCall {
+  command: string;
+  args: Record<string, unknown>;
+}
+
+export interface BridgeSession {
+  cols: number;
+  rows: number;
+  closed: boolean;
+}
+
+export interface BridgeHandle {
+  calls: BridgeCall[];
+  clipboardWrites: string[];
+  emitted: Array<{ event: string; payload: unknown }>;
+  sessions: Record<string, BridgeSession>;
+  emitData: (sessionId: string, text: string) => void;
+  emitExit: (
+    sessionId: string,
+    exitCode: number,
+    success: boolean,
+    error?: string | null,
+  ) => void;
+  setSessionConfig: (
+    patch: Partial<NonNullable<E2EScenario["session"]>>,
+  ) => void;
+}
+
+export function makeHost(
+  overrides: Partial<E2EHost> & Pick<E2EHost, "id" | "name" | "host" | "user">,
+): E2EHost {
+  return {
+    port: 22,
+    status: "offline",
+    group: "General",
+    tags: [],
+    latency: 0,
+    os: "",
+    region: "",
+    uptime: "",
+    cpu: 0,
+    memory: 0,
+    disk: 0,
+    lastUsed: "never",
+    fingerprint: "",
+    shell: "",
+    capabilities: {
+      docker: { available: false },
+      kubernetes: { available: false },
+    },
+    ...overrides,
+  };
+}
+
+export async function installTauriBridge(
+  page: Page,
+  scenario: E2EScenario = {},
+) {
+  await page.addInitScript((config: E2EScenario) => {
+    const testWindow = window as typeof window & {
+      isTauri?: boolean;
+      __TAURI_EVENT_PLUGIN_INTERNALS__?: unknown;
+      __TAURI_INTERNALS__?: unknown;
+      __SHACHI_E2E__?: BridgeHandle;
+    };
+    if (config.native !== false) {
+      testWindow.isTauri = true;
+    }
+
+    const callbacks = new Map<
+      number,
+      { callback: (message: unknown) => void; once: boolean }
+    >();
+    const listeners = new Map<string, Map<number, number>>();
+    let nextCallbackId = 1;
+    let nextEventId = 1;
+    let nextListenerId = 1;
+
+    const calls: BridgeCall[] = [];
+    const clipboardWrites: string[] = [];
+    const emitted: Array<{ event: string; payload: unknown }> = [];
+    const sessions = new Map<
+      string,
+      {
+        cols: number;
+        rows: number;
+        closed: boolean;
+        line: string;
+        echo: boolean;
+      }
+    >();
+    const publicSessions: Record<string, BridgeSession> = {};
+
+    const sessionConfig = { ...(config.session ?? {}) };
+
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      const originalWrite = navigator.clipboard.writeText.bind(
+        navigator.clipboard,
+      );
+      Object.defineProperty(navigator.clipboard, "writeText", {
+        configurable: true,
+        value: async (text: string) => {
+          clipboardWrites.push(text);
+          try {
+            await originalWrite(text);
+          } catch {
+            // Clipboard permissions are not required for the UI test.
+          }
+        },
+      });
+    }
+
+    const sleep = (ms: number) =>
+      new Promise((resolve) => setTimeout(resolve, ms));
+
+    const encode = (text: string) => {
+      const bytes = new TextEncoder().encode(text);
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      return btoa(binary);
+    };
+
+    const syncSessions = () => {
+      for (const key of Object.keys(publicSessions)) delete publicSessions[key];
+      for (const [id, session] of sessions) {
+        publicSessions[id] = {
+          cols: session.cols,
+          rows: session.rows,
+          closed: session.closed,
+        };
+      }
+    };
+
+    const emit = (event: string, payload: unknown) => {
+      emitted.push({ event, payload });
+      const handlers = listeners.get(event);
+      if (!handlers) return;
+      for (const handlerId of handlers.values()) {
+        const entry = callbacks.get(handlerId);
+        if (entry) {
+          entry.callback({ event, id: nextEventId++, payload });
+        }
+      }
+    };
+
+    const emitData = (sessionId: string, text: string) => {
+      emit("ssh-session-data", { sessionId, data: encode(text) });
+    };
+
+    const emitExit = (
+      sessionId: string,
+      exitCode: number,
+      success: boolean,
+      error: string | null = null,
+    ) => {
+      const session = sessions.get(sessionId);
+      if (session) {
+        session.closed = true;
+        syncSessions();
+      }
+      emit("ssh-session-exit", {
+        sessionId,
+        exitCode,
+        success,
+        error,
+      });
+    };
+
+    const handleWrite = (sessionId: string, data: string) => {
+      const session = sessions.get(sessionId);
+      if (!session) throw new Error("This session is no longer open.");
+      if (!session.echo) return;
+
+      for (const character of data) {
+        if (character === "\r" || character === "\n") {
+          const line = session.line;
+          session.line = "";
+          emitData(sessionId, "\r\n");
+          if (line === "exit") {
+            emitExit(sessionId, 0, true, null);
+            return;
+          }
+          if (line === "stty size") {
+            emitData(sessionId, `${session.rows} ${session.cols}\r\n`);
+          } else if (line.startsWith("echo ")) {
+            emitData(sessionId, `${line.slice(5)}\r\n`);
+          } else if (line.length > 0) {
+            emitData(sessionId, `ran: ${line}\r\n`);
+          }
+          emitData(sessionId, "$ ");
+          continue;
+        }
+        if (character === "\u0003") {
+          session.line = "";
+          emitData(sessionId, "^C\r\n$ ");
+          continue;
+        }
+        if (character === "\u007f") {
+          if (session.line.length > 0) {
+            session.line = session.line.slice(0, -1);
+            emitData(sessionId, "\b \b");
+          }
+          continue;
+        }
+        if (character >= " ") {
+          session.line += character;
+          emitData(sessionId, character);
+        }
+      }
+    };
+
+    testWindow.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
+      unregisterListener() {},
+    };
+
+    testWindow.__TAURI_INTERNALS__ = {
+      transformCallback(
+        callback: (message: unknown) => void,
+        once = false,
+      ) {
+        const id = nextCallbackId++;
+        callbacks.set(id, { callback, once });
+        return id;
+      },
+      unregisterCallback(id: number) {
+        callbacks.delete(id);
+      },
+      convertFileSrc(path: string) {
+        return path;
+      },
+      async invoke(command: string, args: Record<string, unknown> = {}) {
+        calls.push({
+          command,
+          args: JSON.parse(JSON.stringify(args)),
+        });
+
+        if (command === "plugin:event|listen") {
+          const event = String(args.event);
+          const handler = Number(args.handler);
+          const listenerId = nextListenerId++;
+          const handlers = listeners.get(event) ?? new Map<number, number>();
+          handlers.set(listenerId, handler);
+          listeners.set(event, handlers);
+          return listenerId;
+        }
+
+        if (command === "plugin:event|unlisten") {
+          listeners
+            .get(String(args.event))
+            ?.delete(Number(args.eventId));
+          return null;
+        }
+
+        if (command === "backend_info") {
+          return {
+            name: "shachi-native",
+            version: "0.1.0",
+            transport: "openssh",
+            remoteLight: true,
+          };
+        }
+
+        if (command === "known_hosts_list") {
+          return (
+            config.knownHosts ?? {
+              path: "~/.ssh/known_hosts",
+              entries: [],
+              truncated: false,
+            }
+          );
+        }
+
+        if (command === "ssh_test_connection") {
+          const verification = config.verification ?? { ok: true };
+          await sleep(verification.delayMs ?? 10);
+          if (!verification.ok) {
+            return {
+              ok: false,
+              exitCode: 255,
+              stderr: verification.message ?? "Permission denied (publickey).",
+              durationMs: 12,
+            };
+          }
+          return { ok: true, exitCode: 0, stderr: "", durationMs: 12 };
+        }
+
+        if (command === "ssh_probe_capabilities") {
+          await sleep(config.capabilityDelayMs ?? 25);
+          const request = args.request as { host: string };
+          const capability = config.capabilities?.[request.host] ?? {
+            docker: { available: false },
+            kubernetes: { available: false },
+          };
+          if ("error" in capability) {
+            throw new Error(capability.error);
+          }
+          return { ...capability, durationMs: 12 };
+        }
+
+        if (command === "ssh_session_open") {
+          const request = args.request as {
+            sessionId: string;
+            host: string;
+            user: string;
+            cols: number;
+            rows: number;
+          };
+          const id = request.sessionId;
+          const session = {
+            cols: request.cols,
+            rows: request.rows,
+            closed: false,
+            line: "",
+            echo: sessionConfig.echo ?? true,
+          };
+          sessions.set(id, session);
+          syncSessions();
+
+          const immediate = sessionConfig.immediateExit;
+          if (immediate?.beforeOpen) {
+            emitExit(id, immediate.code, false, immediate.message);
+            return null;
+          }
+
+          const delay = sessionConfig.startDelayMs ?? 10;
+          if (sessionConfig.authFailure) {
+            setTimeout(() => {
+              emitData(id, `${sessionConfig.authFailure}\r\n`);
+              emitExit(
+                id,
+                255,
+                false,
+                sessionConfig.authFailure ?? "Authentication failed.",
+              );
+            }, delay);
+            return null;
+          }
+
+          if (immediate) {
+            setTimeout(() => {
+              emitData(id, `${immediate.message}\r\n`);
+              emitExit(id, immediate.code, false, immediate.message);
+            }, delay);
+            return null;
+          }
+
+          setTimeout(() => {
+            emitData(
+              id,
+              sessionConfig.welcome ??
+                `Welcome to ${request.user}@${request.host}\r\n$ `,
+            );
+          }, delay);
+          return null;
+        }
+
+        if (command === "ssh_session_write") {
+          handleWrite(
+            String(args.sessionId),
+            String(args.data ?? ""),
+          );
+          return null;
+        }
+
+        if (command === "ssh_session_resize") {
+          const session = sessions.get(String(args.sessionId));
+          if (session) {
+            session.cols = Number(args.cols);
+            session.rows = Number(args.rows);
+            syncSessions();
+          }
+          return null;
+        }
+
+        if (command === "ssh_session_close") {
+          const session = sessions.get(String(args.sessionId));
+          if (session && !session.closed) {
+            session.closed = true;
+            syncSessions();
+            setTimeout(() => emitExit(String(args.sessionId), 0, true), 0);
+          }
+          return null;
+        }
+
+        return null;
+      },
+    };
+
+    const normalizeHost = (host: E2EHost): E2EHost => ({
+      ...host,
+      status: "offline",
+      group: host.group || "General",
+      tags: host.tags ?? [],
+      capabilities: host.capabilities ?? {
+        docker: { available: false },
+        kubernetes: { available: false },
+      },
+    });
+
+    if (localStorage.getItem("shachi-connections") === null) {
+      localStorage.setItem(
+        "shachi-connections",
+        JSON.stringify({
+          state: {
+            hosts: (config.hosts ?? []).map(normalizeHost),
+            folders: config.folders ?? [],
+          },
+          version: 1,
+        }),
+      );
+    }
+
+    if (
+      config.snippets &&
+      localStorage.getItem("shachi-snippets") === null
+    ) {
+      localStorage.setItem(
+        "shachi-snippets",
+        JSON.stringify({
+          state: { snippets: config.snippets },
+          version: 1,
+        }),
+      );
+    }
+
+    if (localStorage.getItem("shachi-theme") === null) {
+      localStorage.setItem("shachi-theme", "dark");
+    }
+    localStorage.setItem("shachi-motion", "off");
+
+    testWindow.__SHACHI_E2E__ = {
+      calls,
+      clipboardWrites,
+      emitted,
+      sessions: publicSessions,
+      emitData,
+      emitExit,
+      setSessionConfig(patch) {
+        Object.assign(sessionConfig, patch);
+      },
+    };
+  }, scenario);
+}
+
+export async function bridgeHandle(page: Page): Promise<BridgeHandle> {
+  return page.evaluate(
+    () => (window as unknown as { __SHACHI_E2E__: BridgeHandle }).__SHACHI_E2E__,
+  );
+}
+
+export async function bridgeCalls(
+  page: Page,
+  command?: string,
+): Promise<BridgeCall[]> {
+  const calls = (await bridgeHandle(page)).calls;
+  return command
+    ? calls.filter((call) => call.command === command)
+    : calls;
+}
+
+export async function bridgeSessions(
+  page: Page,
+): Promise<Record<string, BridgeSession>> {
+  return (await bridgeHandle(page)).sessions;
+}
+
+export async function waitForBridgeCommand(
+  page: Page,
+  command: string,
+  count = 1,
+): Promise<BridgeCall> {
+  await expect
+    .poll(async () => (await bridgeCalls(page, command)).length)
+    .toBeGreaterThanOrEqual(count);
+  const calls = await bridgeCalls(page, command);
+  return calls[count - 1];
+}
+
+export async function gotoHosts(page: Page) {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Hosts" }).first(),
+  ).toBeVisible();
+}

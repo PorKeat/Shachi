@@ -10,24 +10,57 @@ import {
   RefreshCw,
   ShieldCheck,
   Trash2,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { SelectField as Select } from "@/components/ui/select-field";
 import { PageHeader } from "@/components/ui/page-header";
-import { StatusDot } from "@/components/ui/status-dot";
-import { connections, tunnels, type Tunnel } from "@/lib/mock-data";
+import { PopoverMenu, PopoverMenuItem } from "@/components/ui/popover-menu";
+import { Status, type StatusTone } from "@/components/ui/status";
+import { Surface } from "@/components/ui/surface";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+import { copyText } from "@/lib/clipboard";
 import { sumTrafficLabels } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { toast } from "@/stores/use-toast-store";
+import { toast } from "@/lib/toast";
+import { useConnectionsStore } from "@/stores/use-connections-store";
+
+interface Tunnel {
+  id: string;
+  local: string;
+  remote: string;
+  host: string;
+  status: "active" | "stopped" | "error";
+  traffic: string;
+  uptime: string;
+}
+
+function tunnelTone(status: Tunnel["status"]): StatusTone {
+  return status === "active"
+    ? "success"
+    : status === "error"
+      ? "danger"
+      : "neutral";
+}
 
 export function PortsView() {
-  const [rows, setRows] = useState<Tunnel[]>(tunnels);
+  const [rows, setRows] = useState<Tunnel[]>([]);
   const [localPort, setLocalPort] = useState("5432");
-  const [remote, setRemote] = useState("10.24.8.21:5432");
-  const [host, setHost] = useState("prod-db-01");
+  const [remote, setRemote] = useState("");
+  const [host, setHost] = useState("");
+  const hosts = useConnectionsStore((state) => state.hosts);
+  const selectedHost = host || hosts[0]?.name || "";
   const active = rows.filter((row) => row.status === "active").length;
   const stopped = rows.filter((row) => row.status === "stopped").length;
   const conflicts = rows.length - new Set(rows.map((row) => row.local)).size;
@@ -49,6 +82,10 @@ export function PortsView() {
   }
 
   function createTunnel() {
+    if (!selectedHost) {
+      toast({ title: "Add a host before creating a tunnel", tone: "warning" });
+      return;
+    }
     if (!localPort.trim() || !remote.trim()) {
       toast({ title: "Local and remote ports are required", tone: "warning" });
       return;
@@ -57,7 +94,7 @@ export function PortsView() {
       id: `t-${Date.now()}`,
       local: `localhost:${localPort.trim()}`,
       remote: remote.trim(),
-      host,
+      host: selectedHost,
       status: "active",
       traffic: "0 B",
       uptime: "now",
@@ -95,7 +132,7 @@ export function PortsView() {
             { label: "Traffic", value: traffic, detail: "this session" },
             { label: "Conflicts", value: String(conflicts), detail: "local ports" },
           ].map((item) => (
-            <div key={item.label} className="rounded-[10px] bg-surface p-3.5">
+            <Surface key={item.label} className="p-3.5">
               <div className="text-[16px] font-medium text-subtle">
                 {item.label}
               </div>
@@ -103,11 +140,11 @@ export function PortsView() {
                 {item.value}
               </div>
               <div className="mt-0.5 text-[16px] text-subtle">{item.detail}</div>
-            </div>
+            </Surface>
           ))}
         </div>
 
-        <div className="mt-4 rounded-[10px] bg-surface p-3.5">
+        <Surface className="mt-4 p-3.5">
           <div className="mb-3 flex items-center gap-2">
             <Plus className="h-4 w-4 text-accent" />
             <h2 className="text-[16px] font-medium text-text">New tunnel</h2>
@@ -123,6 +160,7 @@ export function PortsView() {
               <Input
                 value={localPort}
                 onChange={(event) => setLocalPort(event.target.value)}
+                aria-label="Local port"
                 placeholder="5432"
                 inputMode="numeric"
                 className="font-mono text-[16px]"
@@ -135,6 +173,7 @@ export function PortsView() {
               <Input
                 value={remote}
                 onChange={(event) => setRemote(event.target.value)}
+                aria-label="Remote host and port"
                 placeholder="10.24.8.21:5432"
                 className="font-mono text-[16px]"
               />
@@ -144,9 +183,9 @@ export function PortsView() {
                 Via host
               </label>
               <Select
-                value={host}
+                value={selectedHost}
                 onValueChange={setHost}
-                options={connections
+                options={hosts
                   .filter((connection) => connection.status !== "offline")
                   .map((connection) => ({
                     value: connection.name,
@@ -155,40 +194,54 @@ export function PortsView() {
                 label="Via host"
                 fullWidth
                 className="font-mono"
+                disabled={hosts.length === 0}
               />
             </div>
             <div className="flex items-end">
-              <Button variant="primary" size="sm" onClick={createTunnel}>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={createTunnel}
+                disabled={hosts.length === 0}
+              >
                 <Plus className="h-4 w-4" />
                 Create tunnel
               </Button>
             </div>
           </div>
-        </div>
+        </Surface>
 
-        <div className="mt-4 overflow-hidden rounded-[10px] bg-surface">
-          <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
+        <Surface className="mt-4 overflow-hidden">
+          <div className="flex items-center justify-between px-3.5 py-2.5">
             <div className="flex items-center gap-2">
               <ArrowLeftRight className="h-4 w-4 text-signal" />
               <h2 className="text-[16px] font-medium text-text">Tunnels</h2>
             </div>
-            <Badge variant="success">{active} active</Badge>
+            <Status tone="success" label={`${active} active`} />
           </div>
+          {rows.length === 0 ? (
+            <EmptyState
+              className="min-h-[220px]"
+              icon={<ArrowLeftRight className="h-5 w-5" />}
+              title="No tunnels yet"
+              description="Create a tunnel above to forward a local port."
+            />
+          ) : (
           <div className="pd-scroll min-h-0">
-            <table className="w-full border-collapse text-left">
-              <thead className="sticky top-0 bg-surface">
-                <tr className="border-b border-border">
+            <Table>
+              <TableHeader className="sticky top-0 bg-surface">
+                <TableRow>
                   {["Local", "Remote", "Via", "Status", "Traffic", "Uptime", ""].map((header) => (
-                    <th key={header} className="px-3.5 py-2.5 text-[16px] font-medium text-subtle">
+                    <TableHead key={header} className="px-3.5 py-2.5">
                       {header}
-                    </th>
+                    </TableHead>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {rows.map((tunnel) => (
-                  <tr key={tunnel.id} className="border-b border-border/50 hover:bg-surface-hover/60">
-                    <td className="px-3.5 py-2.5">
+                  <TableRow key={tunnel.id}>
+                    <TableCell className="px-3.5 py-2.5">
                       <div className="flex items-center gap-2">
                         <ShieldCheck
                           className={cn(
@@ -198,22 +251,20 @@ export function PortsView() {
                         />
                         <span className="font-mono text-[16px] text-text">{tunnel.local}</span>
                       </div>
-                    </td>
-                    <td className="px-3.5 py-2.5 font-mono text-[16px] text-muted">{tunnel.remote}</td>
-                    <td className="px-3.5 py-2.5">
+                    </TableCell>
+                    <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-muted">{tunnel.remote}</TableCell>
+                    <TableCell className="px-3.5 py-2.5">
                       <Badge variant="outline">{tunnel.host}</Badge>
-                    </td>
-                    <td className="px-3.5 py-2.5">
-                      <div className="flex items-center gap-1.5">
-                        <StatusDot
-                          status={tunnel.status === "active" ? "online" : tunnel.status === "error" ? "error" : "offline"}
-                        />
-                        <span className="font-mono text-[16px] text-muted">{tunnel.status}</span>
-                      </div>
-                    </td>
-                    <td className="px-3.5 py-2.5 font-mono text-[16px] text-muted">{tunnel.traffic}</td>
-                    <td className="px-3.5 py-2.5 font-mono text-[16px] text-subtle">{tunnel.uptime}</td>
-                    <td className="px-3.5 py-2.5 text-right">
+                    </TableCell>
+                    <TableCell className="px-3.5 py-2.5">
+                      <Status
+                        tone={tunnelTone(tunnel.status)}
+                        label={tunnel.status}
+                      />
+                    </TableCell>
+                    <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-muted">{tunnel.traffic}</TableCell>
+                    <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-subtle">{tunnel.uptime}</TableCell>
+                    <TableCell className="px-3.5 py-2.5 text-right">
                       <div className="flex items-center justify-end gap-0.5">
                         <Button
                           variant="ghost"
@@ -224,45 +275,54 @@ export function PortsView() {
                         >
                           {tunnel.status === "active" ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-9 w-9"
-                          aria-label="Copy tunnel address"
-                          onClick={() => {
-                            navigator.clipboard.writeText(tunnel.local);
-                            toast({ title: "Tunnel address copied", tone: "success" });
-                          }}
+                        <PopoverMenu
+                          label={`Actions for ${tunnel.local}`}
+                          className="ml-auto"
                         >
-                          <Copy className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-9 w-9 text-danger/70 hover:text-danger"
-                          aria-label="Remove tunnel"
-                          onClick={() => {
-                            setRows((current) => current.filter((row) => row.id !== tunnel.id));
-                            toast({ title: "Tunnel removed", tone: "info" });
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                          <PopoverMenuItem
+                            icon={Copy}
+                            onClick={() => {
+                              void copyText(tunnel.local).then((copied) =>
+                                toast({
+                                  title: copied
+                                    ? "Tunnel address copied"
+                                    : "Copy failed",
+                                  tone: copied ? "success" : "warning",
+                                }),
+                              );
+                            }}
+                          >
+                            Copy address
+                          </PopoverMenuItem>
+                          <PopoverMenuItem
+                            icon={Trash2}
+                            danger
+                            onClick={() => {
+                              setRows((current) =>
+                                current.filter((row) => row.id !== tunnel.id),
+                              );
+                              toast({ title: "Tunnel removed", tone: "info" });
+                            }}
+                          >
+                            Remove tunnel
+                          </PopoverMenuItem>
+                        </PopoverMenu>
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
-          <div className="flex h-10 items-center justify-between border-t border-border px-4 font-mono text-[16px] text-subtle">
+          )}
+          <div className="flex h-10 items-center justify-between px-4 font-mono text-[16px] text-subtle">
             <span>{rows.length} tunnels · {conflicts} conflicts</span>
             <span className="flex items-center gap-1">
               <Clock3 className="h-4 w-4" />
               tunnels close with their session
             </span>
           </div>
-        </div>
+        </Surface>
       </div>
     </div>
   );

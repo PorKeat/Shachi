@@ -5,36 +5,48 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Boxes,
-  Bug,
   Check,
   ChevronRight,
   Code2,
   Copy,
-  Database,
-  GitBranch,
   HardDrive,
-  Lock,
   Palette,
   PanelRightClose,
-  Pin,
-  PinOff,
+  Plus,
   Search,
   Server,
   ShieldCheck,
   SquareTerminal,
   Terminal,
-} from "lucide-react";
+  Trash2,
+} from "@/components/ui/icons";
 import { useState, type ReactNode } from "react";
+import { motion } from "motion/react";
+import { useAppReducedMotion } from "@/components/motion-preference";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { StatusDot } from "@/components/ui/status-dot";
-import { getDatabaseAccount } from "@/lib/database-accounts";
-import { connections, containers, pods, terminalSnippets, tunnels } from "@/lib/mock-data";
+import { Progress } from "@/components/ui/progress";
+import { Status, connectionTone } from "@/components/ui/status";
+import { copyText } from "@/lib/clipboard";
+import { formatLastUsed } from "@/lib/format";
+import { MOTION_EASE } from "@/lib/motion";
+import { containers, pods } from "@/lib/mock-data";
 import { terminalThemes, type TerminalTheme } from "@/lib/terminal-themes";
 import { cn } from "@/lib/utils";
+import { useCapabilityStore } from "@/stores/use-capability-store";
+import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useShellStore } from "@/stores/use-shell-store";
-import { toast } from "@/stores/use-toast-store";
+import { useSnippetsStore } from "@/stores/use-snippets-store";
+import { toast } from "@/lib/toast";
 
 function Section({
   label,
@@ -44,7 +56,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <div className="border-b border-border px-4 py-3.5 last:border-b-0">
+    <div className="px-4 py-3.5">
       <div className="mb-2 text-[16px] font-medium text-subtle">{label}</div>
       {children}
     </div>
@@ -83,12 +95,12 @@ function MetricBar({
         <span className="text-subtle">{label}</span>
         <span className="font-mono text-muted">{value}%</span>
       </div>
-      <div className="h-1 overflow-hidden rounded-full bg-surface-hover">
-        <div
-          className={cn("h-full rounded-full", colors[tone])}
-          style={{ width: `${value}%` }}
-        />
-      </div>
+      <Progress
+        value={value}
+        aria-label={label}
+        className="h-1"
+        indicatorClassName={colors[tone]}
+      />
     </div>
   );
 }
@@ -97,9 +109,40 @@ function ConnectionInspector() {
   const activeConnectionId = useShellStore((state) => state.activeConnectionId);
   const openTerminal = useShellStore((state) => state.openTerminal);
   const openFiles = useShellStore((state) => state.openFiles);
-  const connection = connections.find((item) => item.id === activeConnectionId);
+  const hosts = useConnectionsStore((state) => state.hosts);
+  const connection = hosts.find((item) => item.id === activeConnectionId);
+  const probe = useCapabilityStore(
+    (state) => state.probes[activeConnectionId],
+  );
 
-  if (!connection) return null;
+  if (!connection) {
+    return (
+      <Section label="Host">
+        <p className="text-[16px] leading-6 text-subtle">
+          Select a host to inspect its details.
+        </p>
+      </Section>
+    );
+  }
+
+  const dockerValue = !probe
+    ? "Not checked"
+    : probe.docker.status === "checking"
+      ? "Checking…"
+      : probe.docker.status === "error"
+        ? "Check failed"
+        : probe.docker.capability.available
+          ? (probe.docker.capability.version ?? "Available")
+          : "Not available";
+  const kubernetesValue = !probe
+    ? "Not checked"
+    : probe.kubernetes.status === "checking"
+      ? "Checking…"
+      : probe.kubernetes.status === "error"
+        ? "Check failed"
+        : probe.kubernetes.capability.available
+          ? (probe.kubernetes.capability.version ?? "Available")
+          : "Not available";
 
   return (
     <>
@@ -109,11 +152,14 @@ function ConnectionInspector() {
             <Server className="h-4 w-4 text-accent" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <span className="truncate text-[18px] font-medium text-text">
                 {connection.name}
               </span>
-              <StatusDot status={connection.status} pulse={connection.status === "online"} />
+              <Status
+                tone={connectionTone(connection.status)}
+                label={connection.status}
+              />
             </div>
             <div className="truncate font-mono text-[16px] text-subtle">
               {connection.user}@{connection.host}:{connection.port}
@@ -130,50 +176,56 @@ function ConnectionInspector() {
       </Section>
 
       <Section label="Connection">
-        <DetailRow label="Auth" value={connection.auth} />
-        <DetailRow label="Latency" value={`${connection.latency} ms`} />
-        <DetailRow label="OS" value={connection.os} />
-        <DetailRow label="Region" value={connection.region} />
-        <DetailRow label="Uptime" value={connection.uptime} />
-        <DetailRow label="Last used" value={connection.lastUsed} />
+        <DetailRow
+          label="Latency"
+          value={connection.latency ? `${connection.latency} ms` : "—"}
+        />
+        <DetailRow label="OS" value={connection.os || "—"} />
+        <DetailRow label="Region" value={connection.region || "—"} />
+        <DetailRow label="Uptime" value={connection.uptime || "—"} />
+        <DetailRow label="Last used" value={formatLastUsed(connection.lastUsed)} />
+      </Section>
+
+      <Section label="Capabilities">
+        <DetailRow label="Docker" value={dockerValue} />
+        <DetailRow label="Kubernetes" value={kubernetesValue} />
       </Section>
 
       <Section label="Resources">
-        <MetricBar
-          label="CPU"
-          value={connection.cpu}
-          tone={connection.cpu > 70 ? "warning" : "accent"}
-        />
-        <MetricBar
-          label="Memory"
-          value={connection.memory}
-          tone={connection.memory > 70 ? "warning" : "accent"}
-        />
-        <MetricBar
-          label="Disk"
-          value={connection.disk}
-          tone={connection.disk > 70 ? "warning" : "accent"}
-        />
+        <p className="text-[16px] leading-6 text-subtle">
+          CPU, memory, and disk sampling arrives with the monitoring backend.
+        </p>
       </Section>
 
-      <Section label="SSH fingerprint">
-        <div className="flex items-center gap-2 rounded-[8px] bg-surface-raised px-2 py-1.5">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
-          <span className="min-w-0 flex-1 truncate font-mono text-[16px] text-muted">
-            {connection.fingerprint}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              navigator.clipboard.writeText(connection.fingerprint);
-              toast({ title: "Fingerprint copied", tone: "success" });
-            }}
-            className="text-subtle transition-colors hover:text-text"
-            aria-label="Copy fingerprint"
-          >
-            <Copy className="h-4 w-4" />
-          </button>
-        </div>
+      <Section label="SSH host key">
+        {connection.fingerprint ? (
+          <div className="flex items-center gap-2 rounded-[8px] bg-surface-raised px-2 py-1.5">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
+            <span className="min-w-0 flex-1 truncate font-mono text-[16px] text-muted">
+              {connection.fingerprint}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                void copyText(connection.fingerprint).then((copied) =>
+                  toast({
+                    title: copied ? "Fingerprint copied" : "Copy failed",
+                    tone: copied ? "success" : "warning",
+                  }),
+                );
+              }}
+              className="text-subtle transition-colors hover:text-text"
+              aria-label="Copy fingerprint"
+            >
+              <Copy className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <p className="text-[16px] leading-6 text-subtle">
+            Host keys are verified against OpenSSH known_hosts. The fingerprint
+            is not stored in this profile.
+          </p>
+        )}
       </Section>
 
       <div className="flex gap-2 px-3 py-3">
@@ -190,66 +242,16 @@ function ConnectionInspector() {
   );
 }
 
-function DatabaseInspector() {
-  const activeDatabaseId = useShellStore((state) => state.activeDatabaseId);
-  const databaseTable = useShellStore((state) => state.databaseTable);
-  const account = getDatabaseAccount(activeDatabaseId);
-  const table = account.tables.find((item) => item.name === databaseTable) ?? account.tables[0];
-  return (
-    <>
-      <Section label="Connection">
-        <div className="flex items-center gap-3">
-          <div className="pd-icon-tile flex h-10 w-10 items-center justify-center rounded-[12px]">
-            <Database className="h-5 w-5 text-signal" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[18px] font-medium text-text">
-              {account.name}
-            </div>
-            <div className="truncate font-mono text-[16px] text-subtle">
-              {account.engine} {account.version} · {account.host}
-            </div>
-          </div>
-          <StatusDot status={account.status === "online" ? "online" : "offline"} />
-        </div>
-      </Section>
-      <Section label="Selected table">
-        <DetailRow label="Table" value={table?.name ?? "—"} />
-        <DetailRow label="Database" value={account.database} />
-        <DetailRow label="Schema" value={account.schema} />
-        <DetailRow label="Rows" value={table?.rows ?? "—"} />
-        <DetailRow label="Size" value={table?.size ?? "—"} />
-        <DetailRow label="Mode" value="read-only" />
-      </Section>
-      <Section label="Session">
-        <DetailRow label="User" value={account.user} />
-        <DetailRow label="Host" value={account.host} />
-        <DetailRow
-          label="Status"
-          value={account.status === "online" ? "connected" : "offline"}
-        />
-        <DetailRow
-          label="Latency"
-          value={account.latency ? `${account.latency} ms` : "—"}
-        />
-      </Section>
-      <Section label="Safety">
-        <div className="flex items-start gap-3 rounded-[8px] bg-surface-raised p-3">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-          <div>
-            <div className="text-[16px] font-medium text-text">Read-only connection</div>
-            <div className="mt-1 text-[16px] leading-6 text-subtle">
-              Destructive statements require an explicit write session.
-            </div>
-          </div>
-        </div>
-      </Section>
-    </>
-  );
-}
-
 function DockerInspector() {
   const selectedContainerId = useShellStore((state) => state.selectedContainerId);
+  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
+  const hosts = useConnectionsStore((state) => state.hosts);
+  const activeHost = hosts.find((item) => item.id === activeConnectionId);
+  const probe = useCapabilityStore(
+    (state) => state.probes[activeConnectionId],
+  );
+  const docker =
+    probe?.docker.status === "ready" ? probe.docker.capability : undefined;
   const container = containers.find((item) => item.id === selectedContainerId);
   return (
     <>
@@ -259,15 +261,24 @@ function DockerInspector() {
             <Server className="h-5 w-5 text-signal" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[18px] font-medium text-text">prod-api-01</div>
-            <div className="font-mono text-[16px] text-subtle">Docker 27.5.1</div>
+            <div className="truncate text-[18px] font-medium text-text">
+              {activeHost?.name ?? "No host"}
+            </div>
+            <div className="font-mono text-[16px] text-subtle">
+              Docker {docker?.version ?? "unknown"}
+            </div>
           </div>
-          <StatusDot status="online" />
+          <Status
+            tone={activeHost ? connectionTone(activeHost.status) : "neutral"}
+            label={activeHost?.status ?? "offline"}
+          />
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <div className="rounded-[8px] bg-surface-raised p-2">
             <div className="font-mono text-[16px] text-subtle">running</div>
-            <div className="mt-0.5 text-[18px] font-medium text-text">4</div>
+            <div className="mt-0.5 text-[18px] font-medium text-text">
+              {containers.filter((item) => item.status === "running").length}
+            </div>
           </div>
           <div className="rounded-[8px] bg-surface-raised p-2">
             <div className="font-mono text-[16px] text-subtle">images</div>
@@ -294,6 +305,16 @@ function DockerInspector() {
 
 function KubernetesInspector() {
   const selectedPodName = useShellStore((state) => state.selectedPodName);
+  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
+  const hosts = useConnectionsStore((state) => state.hosts);
+  const activeHost = hosts.find((item) => item.id === activeConnectionId);
+  const probe = useCapabilityStore(
+    (state) => state.probes[activeConnectionId],
+  );
+  const kubernetes =
+    probe?.kubernetes.status === "ready"
+      ? probe.kubernetes.capability
+      : undefined;
   const pod = pods.find((item) => item.name === selectedPodName);
   return (
     <>
@@ -304,11 +325,17 @@ function KubernetesInspector() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[18px] font-medium text-text">
-              prod-ap-southeast-1
+              {kubernetes?.context ?? "No context"}
             </div>
-            <div className="font-mono text-[16px] text-subtle">k8s v1.31.2 · payments</div>
+            <div className="font-mono text-[16px] text-subtle">
+              Kubernetes {kubernetes?.version ?? "unknown"} ·{" "}
+              {kubernetes?.namespace ?? "default"}
+            </div>
           </div>
-          <StatusDot status="online" />
+          <Status
+            tone={activeHost ? connectionTone(activeHost.status) : "neutral"}
+            label={activeHost?.status ?? "offline"}
+          />
         </div>
       </Section>
       <Section label="Selected pod">
@@ -334,6 +361,20 @@ function KubernetesInspector() {
 }
 
 function MonitoringInspector() {
+  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
+  const hosts = useConnectionsStore((state) => state.hosts);
+  const host = hosts.find((item) => item.id === activeConnectionId);
+
+  if (!host) {
+    return (
+      <Section label="System">
+        <p className="text-[16px] leading-6 text-subtle">
+          Select a host to inspect its monitoring context.
+        </p>
+      </Section>
+    );
+  }
+
   return (
     <>
       <Section label="System">
@@ -342,59 +383,18 @@ function MonitoringInspector() {
             <Activity className="h-5 w-5 text-success" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[18px] font-medium text-text">prod-api-01</div>
-            <div className="font-mono text-[16px] text-subtle">healthy · 42d uptime</div>
+            <div className="truncate text-[18px] font-medium text-text">{host.name}</div>
+            <div className="font-mono text-[16px] text-subtle">
+              {host.os} · {host.uptime}
+            </div>
           </div>
-          <StatusDot status="online" pulse />
+          <Status tone={connectionTone(host.status)} label={host.status} />
         </div>
       </Section>
-      <Section label="Load average">
-        <DetailRow label="1 min" value="0.82" />
-        <DetailRow label="5 min" value="0.74" />
-        <DetailRow label="15 min" value="0.61" />
-      </Section>
-      <Section label="Alerts">
-        <div className="flex items-center gap-2 rounded-[8px] bg-warning/10 p-2">
-          <AlertTriangle className="h-4 w-4 text-warning" />
-          <div className="text-[16px] text-warning">edge-cache-01 CPU above 70%</div>
-        </div>
-        <div className="mt-2 flex items-center gap-2 rounded-[8px] bg-surface-raised p-2">
-          <Check className="h-4 w-4 text-success" />
-          <div className="text-[16px] text-muted">All other checks passing</div>
-        </div>
-      </Section>
-    </>
-  );
-}
-
-function GitInspector() {
-  return (
-    <>
-      <Section label="Repository">
-        <div className="flex items-center gap-2">
-          <div className="pd-icon-tile flex h-10 w-10 items-center justify-center rounded-[12px]">
-            <GitBranch className="h-5 w-5 text-signal" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[18px] font-medium text-text">pengudeck</div>
-            <div className="font-mono text-[16px] text-subtle">feat/remote-workspace</div>
-          </div>
-          <Badge variant="success">clean</Badge>
-        </div>
-      </Section>
-      <Section label="Branch">
-        <DetailRow label="Ahead" value="2 commits" />
-        <DetailRow label="Behind" value="0 commits" />
-        <DetailRow label="Last commit" value="12m ago" />
-        <DetailRow label="Author" value="Seng Porkeat" />
-      </Section>
-      <Section label="Latest commit">
-        <div className="rounded-[8px] bg-surface-raised p-2">
-          <div className="font-mono text-[16px] text-accent">8f2a91c</div>
-          <div className="mt-1 text-[16px] leading-6 text-muted">
-            feat(ui): add command palette and app shell
-          </div>
-        </div>
+      <Section label="Live metrics">
+        <p className="text-[16px] leading-6 text-subtle">
+          CPU, memory, disk, and process data are shown in the Monitoring view.
+        </p>
       </Section>
     </>
   );
@@ -409,23 +409,19 @@ function PortsInspector() {
             <ArrowLeftRight className="h-5 w-5 text-signal" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[18px] font-medium text-text">3 active</div>
-            <div className="font-mono text-[16px] text-subtle">1 stopped · 0 conflicts</div>
+            <div className="truncate text-[18px] font-medium text-text">
+              Port forwarding
+            </div>
+            <div className="font-mono text-[16px] text-subtle">
+              Managed in the workspace
+            </div>
           </div>
-          <StatusDot status="online" pulse />
         </div>
       </Section>
-      <Section label="Active">
-        {tunnels
-          .filter((tunnel) => tunnel.status === "active")
-          .map((tunnel) => (
-            <div key={tunnel.id} className="border-b border-border py-1.5 last:border-b-0">
-              <div className="font-mono text-[16px] text-muted">{tunnel.local}</div>
-              <div className="mt-0.5 truncate font-mono text-[16px] text-subtle">
-                → {tunnel.remote}
-              </div>
-            </div>
-          ))}
+      <Section label="Live tunnels">
+        <p className="text-[16px] leading-6 text-subtle">
+          Active tunnels and traffic are shown in the Port forwarding view.
+        </p>
       </Section>
       <Section label="Safety">
         <div className="flex items-start gap-2 text-[16px] leading-6 text-subtle">
@@ -437,72 +433,187 @@ function PortsInspector() {
   );
 }
 
-function DebugInspector() {
-  return (
-    <>
-      <Section label="Debugger">
-        <div className="flex items-center gap-2">
-          <div className="pd-icon-tile flex h-10 w-10 items-center justify-center rounded-[12px]">
-            <Bug className="h-5 w-5 text-subtle" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[18px] font-medium text-text">No session</div>
-            <div className="font-mono text-[16px] text-subtle">DAP · listening</div>
-          </div>
-        </div>
-      </Section>
-      <Section label="Next">
-        <p className="text-[16px] leading-6 text-subtle">
-          Remote debugging is planned for Phase 5. The UI shell is ready for attach,
-          breakpoints, call stack, variables, and console panels.
-        </p>
-      </Section>
-    </>
-  );
-}
-
 type ToolTab = "details" | "snippets" | "themes";
 
 function SnippetsPanel() {
+  const snippets = useSnippetsStore((state) => state.snippets);
+  const addSnippet = useSnippetsStore((state) => state.addSnippet);
+  const removeSnippet = useSnippetsStore((state) => state.removeSnippet);
   const [query, setQuery] = useState("");
-  const filtered = terminalSnippets.filter(
-    (snippet) => !query || snippet.toLowerCase().includes(query.toLowerCase()),
+  const [open, setOpen] = useState(false);
+  const [label, setLabel] = useState("");
+  const [command, setCommand] = useState("");
+  const [error, setError] = useState("");
+
+  const normalized = query.trim().toLowerCase();
+  const filtered = snippets.filter(
+    (snippet) =>
+      !normalized ||
+      `${snippet.label} ${snippet.command}`.toLowerCase().includes(normalized),
   );
+
+  function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!command.trim()) {
+      setError("Command is required.");
+      return;
+    }
+    addSnippet({ label, command });
+    setLabel("");
+    setCommand("");
+    setError("");
+    setOpen(false);
+    toast({ title: "Snippet saved", tone: "success" });
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="border-b border-border p-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search"
-            className="h-10 pl-10 text-[16px]"
-          />
+      <div className="p-3">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              aria-label="Search snippets"
+              placeholder="Search"
+              className="h-10 pl-10 text-[16px]"
+            />
+          </div>
+          <Button
+            size="icon"
+            variant="secondary"
+            aria-label="Add snippet"
+            title="Add snippet"
+            onClick={() => {
+              setError("");
+              setOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
         </div>
       </div>
       <div className="pd-scroll min-h-0 flex-1 p-2">
         {filtered.map((snippet) => (
-          <button
-            key={snippet}
-            type="button"
-            onClick={() => {
-              navigator.clipboard.writeText(snippet);
-              toast({ title: "Snippet copied", description: snippet, tone: "success" });
-            }}
-            className="group flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2.5 text-left font-mono text-[16px] text-muted transition-colors hover:bg-surface-hover/70 hover:text-text"
+          <div
+            key={snippet.id}
+            className="group flex items-center gap-2 rounded-[8px] px-1.5 transition-colors hover:bg-surface-hover/70"
           >
-            <span className="min-w-0 flex-1 truncate">{snippet}</span>
-            <Copy className="h-4 w-4 shrink-0 text-subtle transition-colors group-hover:text-text" />
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                void copyText(snippet.command).then((copied) =>
+                  toast({
+                    title: copied ? "Snippet copied" : "Copy failed",
+                    description: snippet.command,
+                    tone: copied ? "success" : "warning",
+                  }),
+                );
+              }}
+              className="flex min-w-0 flex-1 items-center gap-2 py-2.5 pl-1 text-left text-muted transition-colors hover:text-text"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-mono text-[16px]">
+                  {snippet.command}
+                </span>
+                {snippet.label !== snippet.command && (
+                  <span className="mt-0.5 block truncate text-[16px] text-subtle">
+                    {snippet.label}
+                  </span>
+                )}
+              </span>
+              <Copy className="h-4 w-4 shrink-0 text-subtle transition-colors group-hover:text-text" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                removeSnippet(snippet.id);
+                toast({ title: "Snippet deleted", tone: "info" });
+              }}
+              aria-label={`Delete ${snippet.label}`}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-subtle transition-colors hover:bg-surface-hover hover:text-danger focus-visible:bg-surface-hover focus-visible:text-danger"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
         ))}
         {filtered.length === 0 && (
-          <div className="px-2 py-6 text-center text-[16px] text-subtle">
-            No snippets found
+          <div className="flex flex-col items-center px-3 py-10 text-center">
+            <SquareTerminal className="h-5 w-5 text-subtle" />
+            <div className="mt-2 text-[16px] text-subtle">
+              {snippets.length === 0 ? "No snippets yet" : "No snippets match"}
+            </div>
+            {snippets.length === 0 && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="mt-3"
+                onClick={() => setOpen(true)}
+              >
+                <Plus className="h-4 w-4" />
+                Add snippet
+              </Button>
+            )}
           </div>
         )}
       </div>
+
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setError("");
+        }}
+      >
+        <DialogContent className="max-w-[480px] p-6">
+          <DialogHeader>
+            <DialogTitle>New snippet</DialogTitle>
+            <DialogDescription>
+              Commands are stored locally and only copied when you choose.
+            </DialogDescription>
+          </DialogHeader>
+          <form noValidate onSubmit={save} className="flex flex-col gap-3">
+            <label className="block">
+              <span className="text-[16px] font-medium text-text">Label</span>
+              <Input
+                value={label}
+                onChange={(event) => setLabel(event.target.value)}
+                placeholder="Disk usage"
+                className="mt-1.5"
+                autoFocus
+              />
+            </label>
+            <label className="block">
+              <span className="text-[16px] font-medium text-text">Command</span>
+              <Input
+                value={command}
+                onChange={(event) => {
+                  setCommand(event.target.value);
+                  setError("");
+                }}
+                placeholder="df -h"
+                className="mt-1.5 font-mono"
+                spellCheck={false}
+              />
+            </label>
+            {error && <p className="text-[16px] text-danger">{error}</p>}
+            <DialogFooter className="mt-1">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="sm">
+                Save snippet
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -550,7 +661,7 @@ function ThemesPanel() {
             tone: "info",
           })
         }
-        className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4 text-[16px] text-muted transition-colors hover:bg-surface-hover/60 hover:text-text"
+        className="flex h-12 shrink-0 items-center justify-between px-4 text-[16px] text-muted transition-colors hover:bg-surface-hover/60 hover:text-text"
       >
         Font
         <ChevronRight className="h-4 w-4 text-subtle" />
@@ -612,7 +723,7 @@ function ToolButton({
       className={cn(
         "flex h-10 w-10 items-center justify-center rounded-[8px] transition-colors",
         active
-          ? "bg-accent/15 text-accent"
+          ? "bg-accent/15 text-accent-strong"
           : "text-subtle hover:bg-surface-hover hover:text-text",
       )}
     >
@@ -627,18 +738,11 @@ export function Inspector() {
   const [tab, setTab] = useState<ToolTab>(
     section === "terminal" ? "snippets" : "details",
   );
-  const [pinned, setPinned] = useState(true);
+  const reduceMotion = useAppReducedMotion();
 
   return (
-    <aside className="animate-pd-panel flex h-full min-h-0 flex-col border-l border-border bg-sidebar">
-      <div className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-2.5">
-        <ToolButton
-          active={pinned}
-          onClick={() => setPinned((value) => !value)}
-          label={pinned ? "Unpin panel" : "Pin panel"}
-          icon={pinned ? Pin : PinOff}
-        />
-        <div className="mx-1 h-6 w-px bg-border" />
+    <aside className="flex h-full min-h-0 flex-col bg-sidebar">
+      <div className="flex h-14 shrink-0 items-center gap-1 px-2.5">
         <ToolButton
           active={tab === "details"}
           onClick={() => setTab("details")}
@@ -669,22 +773,31 @@ export function Inspector() {
         </Button>
       </div>
 
-      {tab === "details" && (
-        <div className="pd-scroll min-h-0 flex-1">
-          {(section === "connections" || section === "explorer" || section === "sftp" || section === "terminal") && (
-            <ConnectionInspector />
-          )}
-          {section === "databases" && <DatabaseInspector />}
-          {section === "docker" && <DockerInspector />}
-          {section === "kubernetes" && <KubernetesInspector />}
-          {section === "monitoring" && <MonitoringInspector />}
-          {section === "git" && <GitInspector />}
-          {section === "ports" && <PortsInspector />}
-          {section === "debug" && <DebugInspector />}
-        </div>
-      )}
-      {tab === "snippets" && <SnippetsPanel />}
-      {tab === "themes" && <ThemesPanel />}
+      <motion.div
+        key={`${tab}-${section}`}
+        initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={
+          reduceMotion
+            ? { duration: 0 }
+            : { duration: 0.18, ease: MOTION_EASE }
+        }
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {tab === "details" && (
+          <div className="pd-scroll min-h-0 flex-1">
+            {(section === "connections" || section === "explorer" || section === "sftp" || section === "terminal") && (
+              <ConnectionInspector />
+            )}
+                {section === "docker" && <DockerInspector />}
+            {section === "kubernetes" && <KubernetesInspector />}
+            {section === "monitoring" && <MonitoringInspector />}
+            {section === "ports" && <PortsInspector />}
+          </div>
+        )}
+        {tab === "snippets" && <SnippetsPanel />}
+        {tab === "themes" && <ThemesPanel />}
+      </motion.div>
     </aside>
   );
 }

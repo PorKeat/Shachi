@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/loading";
 
 export default function AppLoading() {
@@ -16,7 +16,7 @@ export default function AppLoading() {
         <Skeleton className="h-9 w-9 rounded-full" />
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-[228px] shrink-0 border-r border-border bg-sidebar p-3 md:block">
+        <aside className="hidden w-[216px] shrink-0 border-r border-border bg-sidebar p-3 md:block">
           <div className="space-y-2">
             {Array.from({ length: 7 }, (_, index) => (
               <div key={index} className="flex h-10 items-center gap-3 px-2">
@@ -36,10 +36,9 @@ export default function AppLoading() {
             aria-live="polite"
           >
             <div className="relative">
-              <div className="absolute inset-0 rounded-[18px] bg-accent/20 blur-2xl" />
               <Image
-                src="/pengudeck-icon.png"
-                alt="PenguDeck"
+                src="/shachi-orca.png"
+                alt="Shachi"
                 width={76}
                 height={76}
                 priority
@@ -49,8 +48,8 @@ export default function AppLoading() {
                 <LoaderCircle className="h-4 w-4 animate-spin text-accent" />
               </span>
             </div>
-            <h1 className="mt-7 text-xl font-semibold leading-7 tracking-[-0.02em]">
-              Opening PenguDeck
+            <h1 className="pd-brand mt-7 text-xl font-semibold leading-7 tracking-[-0.02em]">
+              Opening Shachi
             </h1>
             <p className="mt-2 max-w-[360px] text-[16px] leading-6 text-subtle">
               Preparing projects, hosts, and remote sessions…

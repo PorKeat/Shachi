@@ -1,4 +1,6 @@
-import type { HTMLAttributes } from "react";
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 type Variant = "default" | "success" | "warning" | "danger" | "info" | "outline";
@@ -12,19 +14,40 @@ const variants: Record<Variant, string> = {
   outline: "bg-surface-hover/70 text-muted",
 };
 
-export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
-  variant?: Variant;
+const badgeVariants = cva(
+  "inline-flex w-fit items-center gap-1 rounded-[5px] px-2 py-1 text-base font-medium leading-none whitespace-nowrap [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  {
+    variants: {
+      variant: variants,
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  },
+);
+
+export interface BadgeProps
+  extends React.HTMLAttributes<HTMLSpanElement>,
+    VariantProps<typeof badgeVariants> {
+  asChild?: boolean;
 }
 
-export function Badge({ className, variant = "default", ...props }: BadgeProps) {
+function Badge({
+  className,
+  variant = "default",
+  asChild = false,
+  ...props
+}: BadgeProps) {
+  const Comp = asChild ? Slot.Root : "span";
+
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-[16px] font-medium leading-none",
-        variants[variant],
-        className,
-      )}
+    <Comp
+      data-slot="badge"
+      data-variant={variant}
+      className={cn(badgeVariants({ variant }), className)}
       {...props}
     />
   );
 }
+
+export { Badge, badgeVariants, variants as badgeVariantClasses };

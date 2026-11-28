@@ -1,27 +1,33 @@
-# PenguDeck brand assets
+# Shachi brand assets
 
-Generated from `source/pengudeck-original.png`.
+The primary mark is the supplied soft-embossed orca on deep ink navy. The master
+is `source/shachi-icon.png`; `source/shachi-icon-rounded.png` is the rounded tile
+used for app icons and web surfaces.
 
 | File | Purpose |
 | ---- | ------- |
-| `pengudeck-icon.png` | 1024px square app icon |
-| `pengudeck-icon-{512,256,128,64,32}.png` | App icon sizes |
-| `pengudeck-icon-rounded.png` | 1024px rounded web/UI tile |
-| `pengudeck-icon-rounded-{512,256,128,64,32}.png` | Rounded sizes |
-| `pengudeck-mark.png` | 1024px transparent mark (light backgrounds only) |
-| `pengudeck-mark-512.png` | 512px transparent mark |
-| `pengudeck.icns` | macOS icon |
-| `favicon.ico` | Browser favicon (16/32/48) |
+| `shachi-icon.png` | 1024px app icon |
+| `shachi-icon-{512,256,128,64,32}.png` | App icon sizes |
+| `shachi-icon-rounded.png` | 1024px rounded web/UI tile |
+| `shachi-icon-rounded-{512,256,128,64,32}.png` | Rounded sizes |
+| `shachi-mark.png` | 512px icon mark |
+| `shachi.icns` | macOS icon |
+| `favicon.ico` | Browser favicon |
 | `favicon-32.png`, `favicon-16.png` | Favicon PNGs |
 | `apple-touch-icon.png` | iOS home screen icon |
-| `source/pengudeck-original.png` | Original source image |
+| `source/shachi-icon.png` | Supplied 1024px master |
+| `source/shachi-icon-rounded.png` | Generated rounded tile |
 
 ## Regenerate
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install Pillow
-.venv/bin/python scripts/prepare-brand-assets.py
+# Round the supplied PNG master:
+cd apps/desktop
+node scripts/render-shachi-icon.mjs
+cd ../..
+
+# Export all icon sizes and Tauri assets:
+python3 scripts/prepare-shachi-assets.py
 ```
 
-See [docs/brand.md](../docs/brand.md) for usage rules, colors, and typography.
+See [docs/brand.md](../docs/brand.md) for usage rules, colors, typography, and SEO.

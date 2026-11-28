@@ -3,7 +3,7 @@
 The repository is a pnpm workspace with one desktop app, shared packages, tests, docs, and brand assets.
 
 ```
-pengudeck/
+shachi/
 ├── apps/
 │   └── desktop/
 │       ├── src/
@@ -14,11 +14,9 @@ pengudeck/
 │       │   │   ├── explorer/
 │       │   │   ├── terminal/
 │       │   │   ├── database/
-│       │   │   ├── git/
 │       │   │   ├── docker/
 │       │   │   ├── kubernetes/
-│       │   │   ├── monitoring/
-│       │   │   └── debugging/
+│       │   │   └── monitoring/
 │       │   ├── hooks/
 │       │   ├── lib/
 │       │   ├── stores/
@@ -29,7 +27,7 @@ pengudeck/
 │       │   ├── src/
 │       │   │   ├── commands/        # Thin IPC entry points
 │       │   │   ├── services/        # Feature business logic
-│       │   │   ├── transport/       # SSH, SFTP, TCP abstractions
+│       │   │   ├── transport/       # SSH trait, SFTP, direct-tcpip
 │       │   │   ├── security/        # Keys, credentials, validation
 │       │   │   ├── state/           # Sessions, connections, app state
 │       │   │   ├── events/          # Streamed events to the frontend
@@ -44,13 +42,14 @@ pengudeck/
 │
 ├── brand/
 │   ├── source/
-│   │   └── pengudeck-original.png   # Original studio image
-│   ├── pengudeck-icon.png           # 1024px app icon
-│   ├── pengudeck-icon-rounded.png   # Rounded web/UI tile
-│   ├── pengudeck-mark.png           # Transparent mark
+│   │   ├── shachi-icon.png        # Supplied 1024px orca master
+│   │   └── shachi-icon-rounded.png # Generated rounded tile
+│   ├── shachi-icon.png            # 1024px app icon
+│   ├── shachi-icon-rounded.png    # Rounded web/UI tile
+│   ├── shachi-mark.png            # 512px icon mark
 │   ├── favicon.ico
 │   ├── apple-touch-icon.png
-│   └── pengudeck.icns
+│   └── shachi.icns
 │
 ├── packages/
 │   ├── shared/                      # Cross-cutting utilities
@@ -58,7 +57,7 @@ pengudeck/
 │   └── ui/                          # Design system components
 │
 ├── scripts/
-│   └── prepare-brand-assets.py      # Reproducible icon export
+│   └── prepare-shachi-assets.py      # Reproducible icon export
 │
 ├── tests/
 │   ├── unit/
@@ -78,8 +77,8 @@ pengudeck/
 │   ├── guidelines.md
 │   ├── read-later.md
 │   ├── assets/
-│   │   ├── pengudeck-icon.png
-│   │   └── pengudeck-mark.png
+│   │   ├── shachi-icon.png
+│   │   └── shachi-mark.png
 │   └── features/
 │
 ├── package.json
@@ -110,6 +109,9 @@ pengudeck/
 - Feature code stays inside its feature folder until it is genuinely shared.
 - Command handlers stay thin; business logic lives in services.
 - Shared packages must not import app-specific code.
+- The SSH transport stays behind a trait; feature services never depend on a concrete SSH library.
+- One SSH connection is shared per host; terminal, SFTP, exec, and forwarding use channels over it.
+- Streaming terminal/log output uses Tauri channels, not a local HTTP/WebSocket server.
 - The tree is a target, not a license to create empty folders. Add folders when they have a purpose.
 
 ## Related

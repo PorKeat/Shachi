@@ -7,14 +7,12 @@ import {
   FileJson,
   FileText,
   Folder,
-  FolderGit2,
   FolderOpen,
-  GitBranch,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { fileTree, type FileNode } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { useShellStore } from "@/stores/use-shell-store";
 
 function FileIcon({ name, className }: { name: string; className?: string }) {
   if (name.endsWith(".json")) return <FileJson className={className} />;
@@ -38,8 +36,22 @@ function filterTree(node: FileNode, query: string): FileNode | null {
   return null;
 }
 
-function FileTreeNode({ node, depth = 0 }: { node: FileNode; depth?: number }) {
+function FileTreeNode({
+  node,
+  path,
+  depth = 0,
+  selectedPath,
+  onSelectFile,
+}: {
+  node: FileNode;
+  path: string;
+  depth?: number;
+  selectedPath?: string;
+  onSelectFile?: (path: string) => void;
+}) {
   const [open, setOpen] = useState(depth < 3);
+  const nodePath = path ? `${path}/${node.name}` : node.name;
+  const selected = selectedPath === nodePath;
   const folder = node.type === "folder";
   const statusColor =
     node.status === "modified"
@@ -54,10 +66,15 @@ function FileTreeNode({ node, depth = 0 }: { node: FileNode; depth?: number }) {
     <div>
       <button
         type="button"
-        onClick={() => folder && setOpen((value) => !value)}
+        onClick={() => {
+          if (folder) setOpen((value) => !value);
+          else onSelectFile?.(nodePath);
+        }}
+        aria-current={selected ? "page" : undefined}
         className={cn(
           "group flex w-full items-center gap-2 rounded-[6px] py-1.5 pr-2 text-left transition-colors hover:bg-surface-hover",
-          !folder && "cursor-default",
+          selected && "bg-surface-hover text-text",
+          !folder && "cursor-pointer",
         )}
         style={{ paddingLeft: 6 + depth * 12 }}
       >
@@ -79,7 +96,12 @@ function FileTreeNode({ node, depth = 0 }: { node: FileNode; depth?: number }) {
         ) : (
           <FileIcon name={node.name} className="h-4.5 w-4.5 shrink-0 text-subtle" />
         )}
-        <span className="min-w-0 flex-1 truncate text-[16px] text-muted group-hover:text-text">
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-[16px] text-muted group-hover:text-text",
+            selected && "text-text",
+          )}
+        >
           {node.name}
         </span>
         {node.status && (
@@ -97,28 +119,42 @@ function FileTreeNode({ node, depth = 0 }: { node: FileNode; depth?: number }) {
       {folder &&
         open &&
         node.children?.map((child) => (
-          <FileTreeNode key={`${node.name}-${child.name}`} node={child} depth={depth + 1} />
+          <FileTreeNode
+            key={`${node.name}-${child.name}`}
+            node={child}
+            path={nodePath}
+            depth={depth + 1}
+            selectedPath={selectedPath}
+            onSelectFile={onSelectFile}
+          />
         ))}
     </div>
   );
 }
 
-export function FileTree({ query = "" }: { query?: string }) {
+export function FileTree({
+  query = "",
+  selectedPath,
+  onSelectFile,
+}: {
+  query?: string;
+  selectedPath?: string;
+  onSelectFile?: (path: string) => void;
+}) {
   const tree = useMemo(() => filterTree(fileTree, query), [query]);
+  const openSftp = useShellStore((state) => state.openSftp);
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-sidebar/40">
       <div className="border-b border-border p-3">
         <div className="flex items-center gap-2">
-          <FolderGit2 className="h-4 w-4 text-signal" />
+          <FolderOpen className="h-4 w-4 text-signal" />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[18px] font-medium text-text">pengudeck</div>
-            <div className="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[16px] text-subtle">
-              <GitBranch className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">feat/remote-workspace</span>
+            <div className="truncate text-[18px] font-medium text-text">shachi</div>
+            <div className="mt-0.5 font-mono text-[16px] text-subtle">
+              Remote workspace
             </div>
           </div>
-          <Badge variant="outline">main</Badge>
         </div>
       </div>
 
@@ -129,7 +165,13 @@ export function FileTree({ query = "" }: { query?: string }) {
         </div>
         {tree ? (
           tree.children?.map((child) => (
-            <FileTreeNode key={child.name} node={child} />
+            <FileTreeNode
+              key={child.name}
+              node={child}
+              path=""
+              selectedPath={selectedPath}
+              onSelectFile={onSelectFile}
+            />
           ))
         ) : (
           <div className="px-2 py-6 text-center text-[16px] text-subtle">
@@ -141,6 +183,7 @@ export function FileTree({ query = "" }: { query?: string }) {
       <div className="border-t border-border p-2">
         <button
           type="button"
+          onClick={() => openSftp()}
           className="flex w-full items-center justify-center gap-1.5 rounded-[8px] bg-surface-raised py-2 text-[16px] text-subtle transition-colors hover:bg-surface-hover hover:text-text"
         >
           <FolderOpen className="h-4 w-4" />

@@ -1,57 +1,147 @@
 "use client";
 
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect } from "react";
+import {
+  MotionPreferenceProvider,
+  useAppReducedMotion,
+} from "@/components/motion-preference";
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { Inspector } from "@/components/shell/inspector";
 import { TopBar } from "@/components/shell/top-bar";
-import { Toaster } from "@/components/ui/toaster";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { ConnectionsView } from "@/features/connections-view";
 import { DatabaseView } from "@/features/database-view";
-import { DebugView } from "@/features/debug-view";
 import { DockerView } from "@/features/docker-view";
-import { GitView } from "@/features/git-view";
 import { KubernetesView } from "@/features/kubernetes-view";
+import { KnownHostsView } from "@/features/known-hosts-view";
+import { LogsView } from "@/features/logs-view";
 import { MonitoringView } from "@/features/monitoring-view";
 import { PortsView } from "@/features/ports-view";
 import { SettingsView } from "@/features/settings-view";
 import { SftpView } from "@/features/sftp-view";
 import { WorkspaceView } from "@/features/workspace-view";
+import { migrateLegacyStorage } from "@/lib/brand-storage";
+import { MOTION_EASE } from "@/lib/motion";
+import { toast } from "@/lib/toast";
+import { useConnectionsStore } from "@/stores/use-connections-store";
+import { useLogsStore } from "@/stores/use-logs-store";
+import { useSnippetsStore } from "@/stores/use-snippets-store";
+import { useCapabilityStore } from "@/stores/use-capability-store";
 import { useShellStore } from "@/stores/use-shell-store";
 
 function MainArea() {
   const section = useShellStore((state) => state.section);
+  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
+  const reduceMotion = useAppReducedMotion();
+
   return (
     <main className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-bg">
-      <div key={section} className="animate-pd-fade flex h-full min-h-0 flex-col">
+      <motion.div
+        key={section}
+        initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={
+          reduceMotion ? { duration: 0 } : { duration: 0.2, ease: MOTION_EASE }
+        }
+        className="flex h-full min-h-0 flex-col"
+      >
         {(section === "explorer" || section === "terminal") && <WorkspaceView />}
         {section === "sftp" && <SftpView />}
         {section === "connections" && <ConnectionsView />}
         {section === "databases" && <DatabaseView />}
-        {section === "git" && <GitView />}
-        {section === "docker" && <DockerView />}
-        {section === "kubernetes" && <KubernetesView />}
+        {section === "docker" && <DockerView key={activeConnectionId} />}
+        {section === "kubernetes" && <KubernetesView key={activeConnectionId} />}
         {section === "monitoring" && <MonitoringView />}
-        {section === "debug" && <DebugView />}
         {section === "ports" && <PortsView />}
+        {section === "logs" && <LogsView />}
+        {section === "known-hosts" && <KnownHostsView />}
         {section === "settings" && <SettingsView />}
-      </div>
+      </motion.div>
     </main>
   );
 }
 
 export function AppShell() {
   const section = useShellStore((state) => state.section);
+  const setSection = useShellStore((state) => state.setSection);
+  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
+  const setActiveConnectionId = useShellStore(
+    (state) => state.setActiveConnectionId,
+  );
+  const hosts = useConnectionsStore((state) => state.hosts);
+  const activeHost = hosts.find((host) => host.id === activeConnectionId);
+  const docker = useCapabilityStore(
+    (state) => state.probes[activeConnectionId]?.docker,
+  );
+  const kubernetes = useCapabilityStore(
+    (state) => state.probes[activeConnectionId]?.kubernetes,
+  );
+  const detectCapabilities = useCapabilityStore((state) => state.detect);
   const inspectorOpen = useShellStore((state) => state.inspectorOpen);
   const sidebarOpen = useShellStore((state) => state.sidebarOpen);
   const toggleCommand = useShellStore((state) => state.toggleCommand);
   const toggleInspector = useShellStore((state) => state.toggleInspector);
   const toggleSidebar = useShellStore((state) => state.toggleSidebar);
   const openTerminal = useShellStore((state) => state.openTerminal);
+  const motionEnabled = useShellStore((state) => state.motionEnabled);
+  const reduceMotion = Boolean(useReducedMotion()) || !motionEnabled;
 
   useEffect(() => {
+    migrateLegacyStorage();
     useShellStore.getState().hydrateTheme();
+    useShellStore.getState().hydrateMotion();
+    void useConnectionsStore.persist.rehydrate();
+    void useSnippetsStore.persist.rehydrate();
+    void useLogsStore.persist.rehydrate();
   }, []);
+
+  useEffect(() => {
+    if (!activeHost && hosts.length > 0) {
+      setActiveConnectionId(hosts[0].id);
+    }
+  }, [activeHost, hosts, setActiveConnectionId]);
+
+  useEffect(() => {
+    document.documentElement.dataset.motion = motionEnabled ? "on" : "off";
+  }, [motionEnabled]);
+
+  useEffect(() => {
+    if (activeHost) detectCapabilities(activeHost);
+  }, [activeHost, detectCapabilities]);
+
+  useEffect(() => {
+    if (
+      section === "docker" &&
+      docker?.status === "ready" &&
+      !docker.capability.available
+    ) {
+      setSection("connections");
+      toast({
+        title: "Docker not available",
+        description: activeHost
+          ? `Docker is not installed on ${activeHost.name}, so the page was closed.`
+          : "Select a host first.",
+        tone: "warning",
+      });
+    }
+    if (
+      section === "kubernetes" &&
+      kubernetes?.status === "ready" &&
+      !kubernetes.capability.available
+    ) {
+      setSection("connections");
+      toast({
+        title: "Kubernetes not available",
+        description: activeHost
+          ? `No Kubernetes context is available on ${activeHost.name}, so the page was closed.`
+          : "Select a host first.",
+        tone: "warning",
+      });
+    }
+  }, [activeHost, docker, kubernetes, section, setSection]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -79,24 +169,60 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [openTerminal, toggleCommand, toggleInspector, toggleSidebar]);
 
-  const showInspector = inspectorOpen && section !== "settings";
+  const showInspector =
+    inspectorOpen &&
+    section !== "settings" &&
+    section !== "logs" &&
+    section !== "known-hosts" &&
+    section !== "databases";
+  const panelTransition = reduceMotion
+    ? { duration: 0 }
+    : { duration: 0.22, ease: MOTION_EASE };
 
   return (
-    <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-bg text-text">
-      <TopBar />
-      <div className="flex min-h-0 flex-1">
-        {sidebarOpen && <AppSidebar />}
-        <div className="flex min-w-0 flex-1">
-          <MainArea />
-          {showInspector && (
-            <div className="w-[340px] shrink-0">
-              <Inspector key={section} />
+    <MotionPreferenceProvider reduced={reduceMotion}>
+      <TooltipProvider>
+        <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-bg text-text">
+          <TopBar />
+          <div className="flex min-h-0 flex-1">
+            <AnimatePresence initial={false}>
+              {sidebarOpen && (
+                <motion.div
+                  key="sidebar"
+                  initial={reduceMotion ? false : { width: 0, opacity: 0 }}
+                  animate={{ width: 232, opacity: 1 }}
+                  exit={{ width: 0, opacity: 0 }}
+                  transition={panelTransition}
+                  className="shrink-0 overflow-hidden"
+                >
+                  <AppSidebar />
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <div className="flex min-w-0 flex-1">
+              <MainArea />
+              <AnimatePresence initial={false}>
+                {showInspector && (
+                  <motion.div
+                    key="inspector"
+                    initial={reduceMotion ? false : { width: 0, opacity: 0 }}
+                    animate={{ width: 340, opacity: 1 }}
+                    exit={{ width: 0, opacity: 0 }}
+                    transition={panelTransition}
+                    className="shrink-0 overflow-hidden"
+                  >
+                    <div className="w-[340px]">
+                      <Inspector key={section} />
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-          )}
+          </div>
+          <CommandPalette />
+          <Toaster />
         </div>
-      </div>
-      <CommandPalette />
-      <Toaster />
-    </div>
+      </TooltipProvider>
+    </MotionPreferenceProvider>
   );
 }

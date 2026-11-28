@@ -7,15 +7,25 @@ Securely connect to remote Linux servers and keep sessions healthy.
 - Password, private key, and SSH agent authentication.
 - Multiple server connection profiles.
 - SSH host-key verification.
-- Connection status and automatic reconnection.
+- Connection status and automatic reconnection with backoff.
 - Connection timeout and session management.
+- Host profiles start empty; no seeded fixture hosts are loaded.
+- Profiles created in the app persist locally and are rehydrated on launch.
+- One multiplexed SSH connection per host (planned; the current build opens a PTY-backed OpenSSH process per terminal pane).
+- Interactive authentication, including password prompts, works through the terminal PTY.
+- Capability detection runs a fixed read-only probe over OpenSSH batch mode for Docker and kubectl; results are cached per app session.
+- First-use host-key approval UI is not implemented yet; unknown host keys are rejected.
 
 ## Rules
 
-- Verify host keys and never auto-trust unknown hosts.
+- Verify host keys against known-hosts and never auto-trust unknown hosts.
 - Support encrypted private keys and prefer agent integration.
 - Store credentials only in secure storage, never in config or SQLite.
-- Enforce connection and command timeouts.
+- Enforce connection, authentication, and command timeouts.
+- Reuse one SSH TCP connection per host and multiplex terminal, SFTP, exec, and forwarding channels over it.
+- Use `russh` + `russh-sftp` as the primary transport, with `ssh2`/libssh2 or system OpenSSH as a fallback behind the transport trait.
+- Do not install an agent or helper service on the remote server.
+- Close PTY, SFTP, and forwarding channels on disconnect, tab close, and app exit.
 
 ## Related
 
@@ -23,4 +33,6 @@ Securely connect to remote Linux servers and keep sessions healthy.
 - [Security](../security.md#ssh-security)
 - [Terminal](terminal.md)
 - [File Explorer](file-explorer.md)
+- [Known Hosts](known-hosts.md)
+- [Activity Logs](logs.md)
 - [Port Forwarding](port-forwarding.md)

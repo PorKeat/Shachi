@@ -14,7 +14,7 @@ import {
   Search,
   Server,
   X,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { useMemo, useState } from "react";
 import { Panel, PanelGroup } from "react-resizable-panels";
 import { ConnectDialog } from "@/components/connect-dialog";
@@ -22,12 +22,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SkeletonRows, Spinner } from "@/components/ui/loading";
 import { ResizeHandle } from "@/components/ui/resize-handle";
-import { StatusDot } from "@/components/ui/status-dot";
-import { connections, type Connection } from "@/lib/mock-data";
+import { Status, connectionTone } from "@/components/ui/status";
+import type { Connection } from "@/lib/connections";
 import { localSftpFiles, remoteSftpFiles, type FileEntry, type FileKind } from "@/lib/sftp-data";
 import { cn } from "@/lib/utils";
+import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useShellStore } from "@/stores/use-shell-store";
-import { toast } from "@/stores/use-toast-store";
+import { toast } from "@/lib/toast";
 
 interface DragState {
   file: FileEntry;
@@ -66,7 +67,7 @@ function FileRow({
         }
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData(
-          "application/x-pengudeck-file",
+          "application/x-shachi-file",
           JSON.stringify({ file, origin: side }),
         );
         onDragStart();
@@ -120,7 +121,7 @@ function FileRow({
 
 function FileTableHeader() {
   return (
-    <div className="flex h-11 shrink-0 items-center gap-3 border-b border-border bg-surface/40 px-4 text-[16px] font-medium text-subtle">
+    <div className="flex h-11 shrink-0 items-center gap-3 bg-surface/40 px-4 text-[16px] font-medium text-subtle">
       <span className="min-w-0 flex-1">Name</span>
       <span className="hidden w-[150px] shrink-0 xl:block">Date modified</span>
       <span className="w-[80px] shrink-0 text-right">Size</span>
@@ -133,7 +134,7 @@ function FileTableHeader() {
 function PaneDropOverlay({ side }: { side: "local" | "remote" }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-accent/[0.04] ring-2 ring-inset ring-accent/50">
-      <div className="rounded-[8px] border border-dashed border-accent/50 bg-surface-raised px-5 py-3 text-[16px] text-accent shadow-[var(--shadow)]">
+      <div className="rounded-[8px] border border-dashed border-accent/50 bg-surface-raised px-5 py-3 text-[16px] text-accent-strong shadow-[var(--shadow)]">
         Drop to {side === "remote" ? "upload" : "download"}
       </div>
     </div>
@@ -153,18 +154,19 @@ export function SftpView() {
   const [dropTarget, setDropTarget] = useState<"local" | "remote" | null>(null);
   const [connectTarget, setConnectTarget] = useState<Connection | null>(null);
   const [remoteLoading, setRemoteLoading] = useState(false);
-  const host = connections.find((connection) => connection.id === sftpHostId);
+  const hosts = useConnectionsStore((state) => state.hosts);
+  const host = hosts.find((connection) => connection.id === sftpHostId);
   const remotePath = host ? `/home/${host.user}/apps` : "/";
 
   const filteredHosts = useMemo(() => {
     const query = hostSearch.trim().toLowerCase();
-    if (!query) return connections;
-    return connections.filter((connection) =>
+    if (!query) return hosts;
+    return hosts.filter((connection) =>
       `${connection.name} ${connection.host} ${connection.user} ${connection.tags.join(" ")}`
         .toLowerCase()
         .includes(query),
     );
-  }, [hostSearch]);
+  }, [hostSearch, hosts]);
 
   function refreshLocal() {
     setLocalFiles([...localSftpFiles]);
@@ -231,7 +233,7 @@ export function SftpView() {
 
   function dropOn(side: "local" | "remote", event: React.DragEvent) {
     event.preventDefault();
-    const raw = event.dataTransfer.getData("application/x-pengudeck-file");
+    const raw = event.dataTransfer.getData("application/x-shachi-file");
     if (raw) {
       try {
         const payload = JSON.parse(raw) as DragState;
@@ -257,7 +259,7 @@ export function SftpView() {
     <div className="flex h-full min-h-0">
       <PanelGroup
         direction="horizontal"
-        autoSaveId="pengudeck-sftp-panes"
+        autoSaveId="shachi-sftp-panes"
         className="h-full min-h-0"
       >
         <Panel defaultSize={50} minSize={28} className="min-h-0">
@@ -266,7 +268,7 @@ export function SftpView() {
         onDragOver={(event) => handleDragOver("local", event)}
         onDrop={(event) => dropOn("local", event)}
       >
-        <div className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-4">
+        <div className="flex h-16 shrink-0 items-center gap-3 px-4">
           <div className="pd-icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-muted">
             <Monitor className="h-5 w-5" />
           </div>
@@ -337,7 +339,7 @@ export function SftpView() {
       >
         {host ? (
           <>
-            <div className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-4">
+            <div className="flex h-16 shrink-0 items-center gap-3 px-4">
               <div className="pd-icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border-accent/30 text-accent">
                 <Server className="h-5 w-5" />
               </div>
@@ -346,7 +348,7 @@ export function SftpView() {
                   <h2 className="truncate text-[18px] font-medium text-text">
                     {host.name}
                   </h2>
-                  <StatusDot status={host.status} pulse={host.status === "online"} />
+                  <Status tone={connectionTone(host.status)} label={host.status} />
                 </div>
                 <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[16px] text-subtle">
                   <span className="truncate font-mono">
@@ -407,7 +409,7 @@ export function SftpView() {
           </>
         ) : (
           <>
-            <div className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-4">
+            <div className="flex h-16 shrink-0 items-center gap-3 px-4">
               <div className="pd-icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-muted">
                 <FolderSync className="h-5 w-5" />
               </div>
@@ -446,9 +448,9 @@ export function SftpView() {
                         <span className="truncate text-[18px] font-medium text-text">
                           {connection.name}
                         </span>
-                        <StatusDot
-                          status={connection.status}
-                          pulse={connection.status === "online"}
+                        <Status
+                          tone={connectionTone(connection.status)}
+                          label={connection.status}
                         />
                       </span>
                       <span className="mt-0.5 block truncate font-mono text-[16px] text-subtle">
@@ -502,6 +504,7 @@ export function SftpView() {
         key={connectTarget?.id ?? "none"}
         host={connectTarget}
         onClose={() => setConnectTarget(null)}
+        actionLabel="Connect SFTP"
         onConnected={(selected) => {
           setConnectTarget(null);
           setActiveConnectionId(selected.id);

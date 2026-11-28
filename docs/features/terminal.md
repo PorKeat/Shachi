@@ -9,17 +9,29 @@ Run an interactive shell on the remote server without leaving the app.
 - Command execution and output streaming.
 - Terminal resizing.
 - Session lifecycle management.
+- xterm.js terminal emulation with bounded scrollback.
+- Base64-encoded PTY chunks over Tauri events; binary channels are the next optimization.
+- Interactive password and keyboard-interactive prompts through the PTY.
+- One PTY per terminal pane; sessions close on pane unmount and app exit.
+- A maximum of 12 concurrent sessions.
 
 ## Rules
 
 - Keep interactive terminals separate from structured command execution.
-- Stream output as events; do not buffer entire sessions.
-- Clean up processes and channels when a tab closes.
-- Surface disconnects and offer reconnection.
+- Move terminal output to Tauri channels with binary payloads; the current bridge base64-encodes chunks inside events.
+- Do not buffer entire sessions; apply backpressure and bounded scrollback.
+- Use one SSH PTY per open terminal tab.
+- Clean up the PTY and shell when a tab closes.
+- Surface disconnects and offer reconnection with backoff.
+
+## Current implementation
+
+The desktop terminal runs xterm.js 6 in the webview. Each pane owns a PTY created by `portable-pty` and runs system OpenSSH with `-tt`, `StrictHostKeyChecking=yes`, a connect timeout, and server-alive probes. Keystrokes, pastes, and resize events are sent to the PTY; output returns as base64-encoded chunks on the `ssh-session-data` event and is written to xterm as raw bytes.
+
+Unknown host keys are rejected; host keys must already exist in OpenSSH `known_hosts`. Password prompts are handled inside the PTY. Closing a pane or exiting the app kills its PTY. Terminal sessions are not yet multiplexed over a shared SSH connection; output still crosses the event bridge as base64 JSON, and explicit flow control is not implemented yet. Scrollback is capped at 5,000 lines per pane.
 
 ## Related
 
 - [Architecture](../architecture.md)
 - [Security](../security.md#remote-execution)
 - [SSH Connections](ssh-connections.md)
-- [Remote Debugging](remote-debugging.md)

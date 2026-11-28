@@ -15,7 +15,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-2.5",
+        "flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 px-5 py-2.5",
         className,
       )}
     >
@@ -24,7 +24,7 @@ export function PageHeader({
           {title}
         </h1>
         {description && (
-          <p className="hidden min-w-0 truncate text-[16px] text-subtle xl:block">
+          <p className="hidden min-w-0 truncate text-[16px] text-subtle lg:block">
             {description}
           </p>
         )}

@@ -4,12 +4,17 @@ Security is implemented from the beginning, not added later. The rules below app
 
 ## SSH Security
 
-- Verify SSH host keys.
+- Use a maintained SSH transport (`russh` primary; `ssh2`/libssh2 or system OpenSSH fallback). Never implement SSH cryptography or protocol primitives in application code.
+- Verify SSH host keys against known-hosts.
 - Never automatically trust unknown hosts.
 - Support encrypted private keys.
-- Prefer SSH agent integration.
+- Prefer SSH agent integration and keep private keys in secure storage.
 - Never store plaintext credentials.
-- Enforce connection and command timeouts.
+- Enforce connection, authentication, and command timeouts.
+- Limit reconnect attempts and apply backoff.
+- Reuse one SSH TCP connection per host and multiplex channels over it.
+- Close PTY, SFTP, and forwarding channels on disconnect, tab close, and app exit.
+- Current implementation: non-interactive verification and capability probes use system OpenSSH with `BatchMode=yes`, `StrictHostKeyChecking=yes`, a clamped timeout, and bounded output. Interactive terminals use a local PTY and `-tt`; password prompts happen inside that PTY. Host keys must already be present in `known_hosts`, and sessions are killed on pane close and app exit. The `russh` transport remains the target and must preserve the same guarantees.
 
 ## Credential Management
 
@@ -23,18 +28,24 @@ Security is implemented from the beginning, not added later. The rules below app
 ## Remote Execution
 
 - Separate interactive terminals from structured command execution.
-- Avoid constructing shell commands from untrusted input.
-- Validate structured operation parameters.
+- Never expose arbitrary command execution to the frontend.
+- Use fixed command templates and validated structured arguments.
+- Do not concatenate untrusted input into shell strings.
+- Validate operation parameters in Rust before building a command.
 - Require confirmation for destructive operations.
 - Use least-privilege permissions.
+- Do not install agents, daemons, helper services, or persistent scripts on remote hosts.
+- Do not run remote commands while the related panel is hidden or idle.
+- Batch status reads and enforce timeouts on every structured command.
 
 ## Database Security
 
-- Support read-only connections.
-- Require confirmation for destructive queries.
+- Connect local database drivers through SSH `direct-tcpip` tunnels; do not run a database client on the remote host.
+- Require confirmation for destructive queries and row deletions.
 - Provide query cancellation and execution timeouts.
-- Protect sensitive query results.
-- Never log database passwords.
+- Support an explicit read-only mode where the engine allows it; treat read-write as the confirmed, auditable mode.
+- Protect sensitive query results and avoid retaining them longer than needed.
+- Never log database passwords or full result sets.
 
 ## Network Security
 
@@ -50,8 +61,22 @@ Security is implemented from the beginning, not added later. The rules below app
 - Use a restrictive Content Security Policy.
 - Minimize frontend-to-backend IPC exposure.
 - Validate all IPC inputs in Rust.
-- Avoid unnecessary filesystem and shell permissions.
+- Use typed Tauri commands and channels; do not expose a local HTTP or WebSocket server to the webview.
+- Sanitize remote content such as file names, logs, and previews before rendering.
+- Avoid unnecessary filesystem, shell, and network permissions.
+- Clear secrets from memory with `zeroize` when sessions end.
 - Keep dependencies updated and audit for vulnerabilities.
+
+## Resource Safety
+
+- One SSH TCP connection per host; do not open a connection per panel.
+- No remote agent, daemon, or persistent helper.
+- No polling while the app or feature panel is hidden.
+- Monitoring uses batched `/proc` reads at a visible-only interval of 5 seconds or slower.
+- Docker and Kubernetes refresh on demand or on a slow interval.
+- Bound terminal scrollback, log buffers, and file-transfer memory.
+- Use backpressure on Tauri channels and reject unbounded buffering.
+- Measure remote `sshd` count and CPU, plus local RSS, before claiming a performance target.
 
 ## Checklist for New Features
 
@@ -59,6 +84,11 @@ Security is implemented from the beginning, not added later. The rules below app
 - [ ] All IPC input is validated in Rust.
 - [ ] Destructive actions require explicit confirmation.
 - [ ] Sessions and tunnels clean up on disconnect or exit.
+- [ ] SSH channels are multiplexed over one connection per host.
+- [ ] No remote agent or daemon was introduced.
+- [ ] Remote commands are on-demand, batched, timed out, and paused when hidden.
+- [ ] Terminal, log, and transfer buffers are bounded.
+- [ ] The required SSH auth matrix was tested for this feature.
 - [ ] No new permission or dependency without justification.
 - [ ] Tests cover the failure and cleanup paths.
 

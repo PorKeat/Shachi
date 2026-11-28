@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ssh-session-close"
+description = "Enables the ssh_session_close command without any pre-configured scope."
+commands.allow = ["ssh_session_close"]
+
+[[permission]]
+identifier = "deny-ssh-session-close"
+description = "Denies the ssh_session_close command without any pre-configured scope."
+commands.deny = ["ssh_session_close"]

@@ -6,17 +6,37 @@ import {
   FileText,
   HardDrive,
   Network,
+  PanelBottomClose,
+  PanelBottomOpen,
   Pause,
   Play,
   Plus,
   RefreshCw,
-} from "lucide-react";
-import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
+} from "@/components/ui/icons";
+import { useRef, useState, type FormEvent } from "react";
+import {
+  Panel,
+  PanelGroup,
+  type ImperativePanelHandle,
+} from "react-resizable-panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { StatusDot } from "@/components/ui/status-dot";
-import { Tabs } from "@/components/ui/tabs";
+import { ResizeHandle } from "@/components/ui/resize-handle";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Spinner } from "@/components/ui/spinner";
+import { Status, type StatusTone } from "@/components/ui/status";
+import { TabsBar } from "@/components/ui/tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   containers,
   images,
@@ -26,33 +46,124 @@ import {
   type Container,
 } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { useCapabilityStore } from "@/stores/use-capability-store";
+import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useShellStore } from "@/stores/use-shell-store";
-import { toast } from "@/stores/use-toast-store";
+import { toast } from "@/lib/toast";
 
-const tabItems = [
-  { id: "containers", label: "Containers", icon: <ContainerIcon className="h-4 w-4" />, count: containers.length },
-  { id: "images", label: "Images", icon: <Boxes className="h-4 w-4" />, count: images.length },
-  { id: "volumes", label: "Volumes", icon: <HardDrive className="h-4 w-4" />, count: volumes.length },
-  { id: "networks", label: "Networks", icon: <Network className="h-4 w-4" />, count: networks.length },
-];
+function containerTone(status: Container["status"]): StatusTone {
+  return status === "running"
+    ? "success"
+    : status === "restarting"
+      ? "warning"
+      : "neutral";
+}
 
-function ContainerDetail({ container }: { container: Container }) {
+function RunContainerForm({
+  hostName,
+  onClose,
+  onRun,
+}: {
+  hostName: string;
+  onClose: () => void;
+  onRun: (input: { name: string; image: string; ports: string }) => void;
+}) {
+  const [name, setName] = useState("");
+  const [image, setImage] = useState("nginx:1.27-alpine");
+  const [ports, setPorts] = useState("8080→80");
+  const [error, setError] = useState("");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!name.trim() || !image.trim()) {
+      setError("Name and image are required.");
+      return;
+    }
+    onRun({
+      name: name.trim(),
+      image: image.trim(),
+      ports: ports.trim() || "—",
+    });
+  }
+
   return (
-    <div className="flex h-full min-h-0 flex-col border-t border-border bg-sidebar/30">
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3">
+    <form noValidate onSubmit={submit} className="space-y-3">
+      <div>
+        <h2 className="text-[18px] font-semibold text-text">Run container</h2>
+        <p className="mt-1 text-[16px] leading-6 text-subtle">
+          Start a container on {hostName}.
+        </p>
+      </div>
+      <label className="block">
+        <span className="text-[16px] font-medium text-text">Name</span>
+        <Input
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            setError("");
+          }}
+          placeholder="web-2"
+          className="mt-1.5 font-mono"
+          autoFocus
+        />
+      </label>
+      <label className="block">
+        <span className="text-[16px] font-medium text-text">Image</span>
+        <Input
+          value={image}
+          onChange={(event) => {
+            setImage(event.target.value);
+            setError("");
+          }}
+          placeholder="nginx:1.27-alpine"
+          className="mt-1.5 font-mono"
+        />
+      </label>
+      <label className="block">
+        <span className="text-[16px] font-medium text-text">Ports</span>
+        <Input
+          value={ports}
+          onChange={(event) => setPorts(event.target.value)}
+          placeholder="8080→80"
+          className="mt-1.5 font-mono"
+        />
+      </label>
+      {error && <p className="text-[16px] text-danger">{error}</p>}
+      <div className="flex justify-end gap-2 pt-1">
+        <Button variant="secondary" size="sm" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" variant="primary" size="sm">
+          Run container
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function ContainerDetail({
+  container,
+  onToggleStatus,
+  onCollapse,
+}: {
+  container: Container;
+  onToggleStatus: (id: string) => void;
+  onCollapse: () => void;
+}) {
+  const [showAllLogs, setShowAllLogs] = useState(false);
+
+  return (
+    <div
+      id="container-details"
+      className="animate-pd-fade flex h-full min-h-0 flex-col bg-surface/20"
+    >
+      <div className="flex h-10 shrink-0 items-center gap-2 bg-surface-raised/50 px-3">
         <ContainerIcon className="h-4 w-4 text-signal" />
         <span className="font-mono text-[16px] text-text">{container.name}</span>
-        <Badge
-          variant={
-            container.status === "running"
-              ? "success"
-              : container.status === "restarting"
-                ? "warning"
-                : "outline"
-          }
-        >
-          {container.status}
-        </Badge>
+        <Status
+          tone={containerTone(container.status)}
+          label={container.status}
+        />
         <span className="truncate font-mono text-[16px] text-subtle">
           {container.image}
         </span>
@@ -60,27 +171,15 @@ function ContainerDetail({ container }: { container: Container }) {
         <Button
           variant="ghost"
           size="xs"
-          onClick={() =>
-            toast({
-              title: "Container logs",
-              description: "The live log stream is connected in the Docker phase.",
-              tone: "info",
-            })
-          }
+          onClick={() => setShowAllLogs((value) => !value)}
         >
           <FileText className="h-4 w-4" />
-          Logs
+          {showAllLogs ? "Recent logs" : "All logs"}
         </Button>
         <Button
           variant="ghost"
           size="xs"
-          onClick={() =>
-            toast({
-              title: container.status === "running" ? "Stop container" : "Start container",
-              description: "Container actions require the Docker backend.",
-              tone: "info",
-            })
-          }
+          onClick={() => onToggleStatus(container.id)}
         >
           {container.status === "running" ? (
             <Pause className="h-4 w-4" />
@@ -89,8 +188,18 @@ function ContainerDetail({ container }: { container: Container }) {
           )}
           {container.status === "running" ? "Stop" : "Start"}
         </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          onClick={onCollapse}
+          aria-label="Hide container details"
+          title="Hide details"
+        >
+          <PanelBottomClose className="h-4 w-4" />
+        </Button>
       </div>
-      <div className="grid grid-cols-2 gap-2 border-b border-border px-3.5 py-2.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 px-3.5 py-2.5 sm:grid-cols-4">
         {[
           ["CPU", `${container.cpu}%`],
           ["Memory", container.memory],
@@ -106,7 +215,7 @@ function ContainerDetail({ container }: { container: Container }) {
         ))}
       </div>
       <div className="pd-scroll min-h-0 flex-1 px-3.5 py-2.5 font-mono text-[16px]">
-        {logLines.slice(0, 5).map((line, index) => (
+        {(showAllLogs ? logLines : logLines.slice(0, 5)).map((line, index) => (
           <div key={`${line.time}-${index}`} className="flex gap-2 border-b border-border/40 py-1 last:border-b-0">
             <span className="shrink-0 text-subtle/70">{line.time}</span>
             <span
@@ -132,15 +241,183 @@ function ContainerDetail({ container }: { container: Container }) {
 export function DockerView() {
   const dockerTab = useShellStore((state) => state.dockerTab);
   const setDockerTab = useShellStore((state) => state.setDockerTab);
+  const setSection = useShellStore((state) => state.setSection);
+  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
+  const hosts = useConnectionsStore((state) => state.hosts);
+  const activeHost = hosts.find((host) => host.id === activeConnectionId);
+  const docker = useCapabilityStore(
+    (state) => state.probes[activeConnectionId]?.docker,
+  );
   const selectedContainerId = useShellStore((state) => state.selectedContainerId);
   const setSelectedContainerId = useShellStore((state) => state.setSelectedContainerId);
-  const selected = containers.find((container) => container.id === selectedContainerId) ?? containers[0];
+  const [items, setItems] = useState<Container[]>(() => [...containers]);
+  const [runOpen, setRunOpen] = useState(false);
+  const [detailsCollapsed, setDetailsCollapsed] = useState(false);
+  const detailsRef = useRef<ImperativePanelHandle>(null);
+  const selected =
+    items.find((container) => container.id === selectedContainerId) ?? items[0];
+
+  function toggleDetails() {
+    if (!detailsRef.current) return;
+    if (detailsRef.current.isCollapsed()) {
+      detailsRef.current.expand();
+    } else {
+      detailsRef.current.collapse();
+    }
+  }
+
+  if (!activeHost) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <PageHeader title="Docker" description="No host selected" />
+        <EmptyState
+          className="flex-1"
+          icon={<ContainerIcon className="h-5 w-5" />}
+          title="Select a host"
+          description="Select a host to inspect its Docker environment."
+        />
+      </div>
+    );
+  }
+
+  if (!docker || docker.status === "checking") {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <PageHeader
+          title="Docker"
+          description={`${activeHost.name} · Checking…`}
+        />
+        <EmptyState
+          className="flex-1"
+          icon={<Spinner className="h-5 w-5" label="Checking Docker" />}
+          title="Checking Docker"
+          description={`Looking for the Docker daemon on ${activeHost.name}.`}
+        />
+      </div>
+    );
+  }
+
+  if (docker.status === "error") {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <PageHeader title="Docker" description={activeHost.name} />
+        <EmptyState
+          className="flex-1"
+          icon={<ContainerIcon className="h-5 w-5" />}
+          title="Docker check failed"
+          description={docker.message}
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setSection("connections")}
+            >
+              Back to Hosts
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (!docker.capability.available) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <PageHeader title="Docker" description={activeHost.name} />
+        <EmptyState
+          className="flex-1"
+          icon={<ContainerIcon className="h-5 w-5" />}
+          title="Docker is not available"
+          description={`Docker was not detected on ${activeHost.name}. Select another host or check the host details.`}
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setSection("connections")}
+            >
+              Back to Hosts
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  const tabItems = [
+    {
+      id: "containers",
+      label: "Containers",
+      icon: <ContainerIcon className="h-4 w-4" />,
+      count: items.length,
+    },
+    {
+      id: "images",
+      label: "Images",
+      icon: <Boxes className="h-4 w-4" />,
+      count: images.length,
+    },
+    {
+      id: "volumes",
+      label: "Volumes",
+      icon: <HardDrive className="h-4 w-4" />,
+      count: volumes.length,
+    },
+    {
+      id: "networks",
+      label: "Networks",
+      icon: <Network className="h-4 w-4" />,
+      count: networks.length,
+    },
+  ];
+
+  function toggleStatus(id: string) {
+    setItems((current) =>
+      current.map((container) => {
+        if (container.id !== id) return container;
+        const nextStatus =
+          container.status === "running" ? "exited" : "running";
+        toast({
+          title:
+            nextStatus === "running" ? "Container started" : "Container stopped",
+          description: container.name,
+          tone: nextStatus === "running" ? "success" : "info",
+        });
+        return {
+          ...container,
+          status: nextStatus,
+          cpu: nextStatus === "running" ? container.cpu : 0,
+          uptime: nextStatus === "running" ? "just now" : "—",
+        };
+      }),
+    );
+  }
+
+  function runContainer(input: { name: string; image: string; ports: string }) {
+    const next: Container = {
+      id: `c-${Date.now().toString(36)}`,
+      name: input.name,
+      image: input.image,
+      status: "running",
+      cpu: 0,
+      memory: "0 B",
+      ports: input.ports,
+      uptime: "now",
+    };
+    setItems((current) => [next, ...current]);
+    setSelectedContainerId(next.id);
+    setRunOpen(false);
+    toast({
+      title: "Container running",
+      description: `${next.name} from ${next.image}`,
+      tone: "success",
+    });
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title="Docker"
-        description={`prod-api-01 · Docker 27.5.1 · ${containers.filter((container) => container.status === "running").length} running · ${containers.filter((container) => container.status === "exited").length} exited`}
+        description={`${activeHost.name} · Docker ${docker.capability.version ?? "unknown"} · ${items.filter((container) => container.status === "running").length} running · ${items.filter((container) => container.status === "exited").length} exited`}
         actions={
           <>
             <Button
@@ -151,25 +428,26 @@ export function DockerView() {
               <RefreshCw className="h-4 w-4" />
               Refresh
             </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() =>
-                toast({
-                  title: "Run container",
-                  description: "The container wizard is part of the Docker phase.",
-                  tone: "info",
-                })
-              }
-            >
-              <Plus className="h-4 w-4" />
-              Run container
-            </Button>
+            <Popover open={runOpen} onOpenChange={setRunOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="primary" size="sm">
+                  <Plus className="h-4 w-4" />
+                  Run container
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" sideOffset={8} className="w-[360px] p-4">
+                <RunContainerForm
+                  hostName={activeHost.name}
+                  onClose={() => setRunOpen(false)}
+                  onRun={runContainer}
+                />
+              </PopoverContent>
+            </Popover>
           </>
         }
       />
 
-      <Tabs
+      <TabsBar
         items={tabItems}
         value={dockerTab}
         onValueChange={(value) =>
@@ -178,15 +456,15 @@ export function DockerView() {
       />
 
       {dockerTab === "containers" && (
-        <PanelGroup direction="vertical" className="min-h-0 flex-1">
+        <PanelGroup direction="vertical" className="animate-pd-fade min-h-0 flex-1">
           <Panel defaultSize={58} minSize={30} className="min-h-0">
             <div className="pd-scroll h-full min-h-0">
-              <table className="w-full border-collapse text-left">
-                <thead className="sticky top-0 z-10 bg-surface">
-                  <tr className="border-b border-border">
+              <Table>
+                <TableHeader className="sticky top-0 z-10 bg-surface">
+                  <TableRow>
                     {["Name", "Image", "Status", "CPU", "Memory", "Ports", "Uptime", ""].map(
                       (header) => (
-                        <th
+                        <TableHead
                           key={header}
                           className={cn(
                             "px-3.5 py-2.5 text-[16px] font-medium text-subtle",
@@ -195,168 +473,230 @@ export function DockerView() {
                           )}
                         >
                           {header}
-                        </th>
+                        </TableHead>
                       ),
                     )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {containers.map((container) => (
-                    <tr
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((container) => (
+                    <TableRow
                       key={container.id}
+                      tabIndex={0}
+                      aria-label={`View details for ${container.name}`}
                       onClick={() => setSelectedContainerId(container.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          setSelectedContainerId(container.id);
+                        }
+                      }}
                       className={cn(
-                        "cursor-pointer border-b border-border/50 transition-colors hover:bg-surface-hover/60",
+                        "cursor-pointer border-b border-border/50 transition-colors hover:bg-surface-hover/60 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-inset focus-visible:outline-none",
                         container.id === selectedContainerId && "bg-accent/[0.05]",
                       )}
                     >
-                      <td className="px-3.5 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <StatusDot
-                            status={container.status === "running" ? "online" : "offline"}
-                          />
-                          <span className="font-mono text-[16px] text-text">
-                            {container.name}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="hidden max-w-[260px] truncate px-3.5 py-2.5 font-mono text-[16px] text-subtle xl:table-cell">
+                      <TableCell className="px-3.5 py-2.5">
+                        <span className="font-mono text-[16px] text-text">
+                          {container.name}
+                        </span>
+                      </TableCell>
+                      <TableCell className="hidden max-w-[260px] truncate px-3.5 py-2.5 font-mono text-[16px] text-subtle xl:table-cell">
                         {container.image}
-                      </td>
-                      <td className="px-3.5 py-2.5">
-                        <Badge
-                          variant={
-                            container.status === "running"
-                              ? "success"
-                              : container.status === "restarting"
-                                ? "warning"
-                                : "outline"
-                          }
-                        >
-                          {container.status}
-                        </Badge>
-                      </td>
-                      <td className="px-3.5 py-2.5 font-mono text-[16px] text-muted">
+                      </TableCell>
+                      <TableCell className="px-3.5 py-2.5">
+                        <Status
+                          tone={containerTone(container.status)}
+                          label={container.status}
+                        />
+                      </TableCell>
+                      <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-muted">
                         {container.cpu}%
-                      </td>
-                      <td className="px-3.5 py-2.5 font-mono text-[16px] text-muted">
+                      </TableCell>
+                      <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-muted">
                         {container.memory}
-                      </td>
-                      <td className="px-3.5 py-2.5 font-mono text-[16px] text-muted">
+                      </TableCell>
+                      <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-muted">
                         {container.ports}
-                      </td>
-                      <td className="hidden px-3.5 py-2.5 font-mono text-[16px] text-subtle xl:table-cell">
+                      </TableCell>
+                      <TableCell className="hidden px-3.5 py-2.5 font-mono text-[16px] text-subtle xl:table-cell">
                         {container.uptime}
-                      </td>
-                      <td className="px-3.5 py-2.5 text-right">
+                      </TableCell>
+                      <TableCell className="px-3.5 py-2.5 text-right">
                         <Button
                           variant="ghost"
                           size="icon"
                           className="h-9 w-9"
-                          aria-label={`Actions for ${container.name}`}
+                          aria-label={
+                            container.status === "running"
+                              ? `Stop ${container.name}`
+                              : `Start ${container.name}`
+                          }
+                          title={
+                            container.status === "running"
+                              ? `Stop ${container.name}`
+                              : `Start ${container.name}`
+                          }
                           onClick={(event) => {
                             event.stopPropagation();
-                            toast({
-                              title: `${container.name} actions`,
-                              description: "Start, stop, logs, and exec are wired next.",
-                              tone: "info",
-                            });
+                            toggleStatus(container.id);
                           }}
                         >
-                          <Pause className="h-4 w-4" />
+                          {container.status === "running" ? (
+                            <Pause className="h-4 w-4" />
+                          ) : (
+                            <Play className="h-4 w-4" />
+                          )}
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </Panel>
-          <PanelResizeHandle className="h-px bg-border transition-colors hover:bg-accent/50" />
-          <Panel defaultSize={42} minSize={25} className="min-h-0">
-            <ContainerDetail container={selected} />
+          <ResizeHandle direction="vertical" />
+          <Panel
+            ref={detailsRef}
+            defaultSize={42}
+            minSize={22}
+            collapsible
+            collapsedSize={0}
+            onCollapse={() => setDetailsCollapsed(true)}
+            onExpand={() => setDetailsCollapsed(false)}
+            className="min-h-0"
+          >
+            <ContainerDetail
+              key={selected.id}
+              container={selected}
+              onToggleStatus={toggleStatus}
+              onCollapse={toggleDetails}
+            />
           </Panel>
         </PanelGroup>
       )}
 
+      {dockerTab === "containers" && detailsCollapsed && (
+        <button
+          type="button"
+          onClick={toggleDetails}
+          aria-controls="container-details"
+          aria-expanded={!detailsCollapsed}
+          className="flex h-10 shrink-0 items-center justify-between gap-3 bg-surface px-3.5 text-left transition-colors hover:bg-surface-hover/60"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <ContainerIcon className="h-4 w-4 shrink-0 text-signal" />
+            <span className="truncate font-mono text-[16px] text-text">
+              {selected.name}
+            </span>
+            <Status
+              tone={containerTone(selected.status)}
+              label={selected.status}
+            />
+            <span className="hidden truncate text-[16px] text-subtle sm:inline">
+              {selected.cpu}% CPU · {selected.memory}
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5 text-[16px] text-subtle">
+            <PanelBottomOpen className="h-4 w-4" />
+            Show details
+          </span>
+        </button>
+      )}
+
       {dockerTab === "images" && (
-        <div className="pd-scroll min-h-0 flex-1">
-          <table className="w-full border-collapse text-left">
-            <thead className="sticky top-0 bg-surface">
-              <tr className="border-b border-border">
+        <div className="animate-pd-fade pd-scroll min-h-0 flex-1">
+          <Table>
+            <TableHeader className="sticky top-0 bg-surface">
+              <TableRow>
                 {["Repository", "Tag", "Size", "Created", ""].map((header) => (
-                  <th key={header} className="px-3.5 py-2.5 text-[16px] font-medium text-subtle">
+                  <TableHead key={header} className="px-3.5 py-2.5 text-[16px] font-medium text-subtle">
                     {header}
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {images.map((image) => (
-                <tr key={`${image.repository}:${image.tag}`} className="border-b border-border/50 hover:bg-surface-hover/60">
-                  <td className="px-3.5 py-2.5 font-mono text-[16px] text-text">{image.repository}</td>
-                  <td className="px-3.5 py-2.5"><Badge variant="outline">{image.tag}</Badge></td>
-                  <td className="px-3.5 py-2.5 font-mono text-[16px] text-muted">{image.size}</td>
-                  <td className="px-3.5 py-2.5 font-mono text-[16px] text-subtle">{image.created}</td>
-                  <td className="px-3.5 py-2.5"><Button variant="ghost" size="xs">Pull</Button></td>
-                </tr>
+                <TableRow key={`${image.repository}:${image.tag}`} className="border-b border-border/50 hover:bg-surface-hover/60">
+                  <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-text">{image.repository}</TableCell>
+                  <TableCell className="px-3.5 py-2.5"><Badge variant="outline">{image.tag}</Badge></TableCell>
+                  <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-muted">{image.size}</TableCell>
+                  <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-subtle">{image.created}</TableCell>
+                  <TableCell className="px-3.5 py-2.5">
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() =>
+                        toast({
+                          title: "Image pulled",
+                          description: `${image.repository}:${image.tag}`,
+                          tone: "success",
+                        })
+                      }
+                    >
+                      Pull
+                    </Button>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 
       {dockerTab === "volumes" && (
-        <div className="pd-scroll min-h-0 flex-1">
-          <table className="w-full border-collapse text-left">
-            <thead className="sticky top-0 bg-surface">
-              <tr className="border-b border-border">
+        <div className="animate-pd-fade pd-scroll min-h-0 flex-1">
+          <Table>
+            <TableHeader className="sticky top-0 bg-surface">
+              <TableRow>
                 {["Name", "Driver", "Size", "Mount point"].map((header) => (
-                  <th key={header} className="px-3.5 py-2.5 text-[16px] font-medium text-subtle">
+                  <TableHead key={header} className="px-3.5 py-2.5 text-[16px] font-medium text-subtle">
                     {header}
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {volumes.map((volume) => (
-                <tr key={volume.name} className="border-b border-border/50 hover:bg-surface-hover/60">
-                  <td className="px-3.5 py-2.5 font-mono text-[16px] text-text">{volume.name}</td>
-                  <td className="px-3.5 py-2.5"><Badge variant="outline">{volume.driver}</Badge></td>
-                  <td className="px-3.5 py-2.5 font-mono text-[16px] text-muted">{volume.size}</td>
-                  <td className="px-3.5 py-2.5 font-mono text-[16px] text-subtle">{volume.mount}</td>
-                </tr>
+                <TableRow key={volume.name} className="border-b border-border/50 hover:bg-surface-hover/60">
+                  <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-text">{volume.name}</TableCell>
+                  <TableCell className="px-3.5 py-2.5"><Badge variant="outline">{volume.driver}</Badge></TableCell>
+                  <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-muted">{volume.size}</TableCell>
+                  <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-subtle">{volume.mount}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 
       {dockerTab === "networks" && (
-        <div className="pd-scroll min-h-0 flex-1">
-          <table className="w-full border-collapse text-left">
-            <thead className="sticky top-0 bg-surface">
-              <tr className="border-b border-border">
+        <div className="animate-pd-fade pd-scroll min-h-0 flex-1">
+          <Table>
+            <TableHeader className="sticky top-0 bg-surface">
+              <TableRow>
                 {["Name", "Driver", "Scope", "Containers"].map((header) => (
-                  <th key={header} className="px-3.5 py-2.5 text-[16px] font-medium text-subtle">
+                  <TableHead key={header} className="px-3.5 py-2.5 text-[16px] font-medium text-subtle">
                     {header}
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {networks.map((network) => (
-                <tr key={network.name} className="border-b border-border/50 hover:bg-surface-hover/60">
-                  <td className="px-3.5 py-2.5 font-mono text-[16px] text-text">{network.name}</td>
-                  <td className="px-3.5 py-2.5"><Badge variant="outline">{network.driver}</Badge></td>
-                  <td className="px-3.5 py-2.5 font-mono text-[16px] text-muted">{network.scope}</td>
-                  <td className="px-3.5 py-2.5 font-mono text-[16px] text-muted">{network.containers}</td>
-                </tr>
+                <TableRow key={network.name} className="border-b border-border/50 hover:bg-surface-hover/60">
+                  <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-text">{network.name}</TableCell>
+                  <TableCell className="px-3.5 py-2.5"><Badge variant="outline">{network.driver}</Badge></TableCell>
+                  <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-muted">{network.scope}</TableCell>
+                  <TableCell className="px-3.5 py-2.5 font-mono text-[16px] text-muted">{network.containers}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
+
     </div>
   );
 }
