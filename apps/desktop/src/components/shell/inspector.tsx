@@ -235,7 +235,7 @@ function ConnectionInspector() {
         )}
         {connection.lastUsed !== "never" && (
           <DetailRow
-            label="Last used"
+            label="Last connected"
             value={formatLastUsed(connection.lastUsed)}
           />
         )}

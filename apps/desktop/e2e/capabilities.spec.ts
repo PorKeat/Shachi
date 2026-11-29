@@ -99,6 +99,24 @@ test.describe("host capability probes", () => {
     await expect(page.getByText("Not available")).toHaveCount(0);
   });
 
+  test("a probe does not make an idle host appear online", async ({ page }) => {
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    await installTauriBridge(page, {
+      hosts: [{ ...HOST, lastUsed: twoHoursAgo }],
+      capabilities: { "cap.example": AVAILABLE },
+    });
+    await gotoHosts(page);
+    await waitForBridgeCommand(page, "ssh_probe_capabilities");
+
+    await expect(page.getByText("Last connected 2h ago")).toBeVisible();
+    await expect(
+      page.getByRole("button", {
+        name: /^cap-host, offline, Last connected 2h ago/,
+      }),
+    ).toBeVisible();
+    await expect(page.getByText("online", { exact: true })).toHaveCount(0);
+  });
+
   test("a failed probe shows Check failed and hides infrastructure nav", async ({
     page,
   }) => {

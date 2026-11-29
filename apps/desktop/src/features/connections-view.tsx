@@ -44,6 +44,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { InfoTip } from "@/components/ui/info-tip";
+import { formatLastUsed } from "@/lib/format";
 import { Input } from "@/components/ui/input";
 import {
   PopoverMenu,
@@ -222,6 +224,10 @@ function HostCard({
   const openSftp = useShellStore((state) => state.openSftp);
   const active = connection.id === activeConnectionId;
   const otherFolders = folders.filter((folder) => folder !== connection.group);
+  const lastConnected =
+    connection.lastUsed === "never"
+      ? "Never connected"
+      : `Last connected ${formatLastUsed(connection.lastUsed)}`;
 
   function select() {
     setActiveConnectionId(connection.id);
@@ -234,7 +240,7 @@ function HostCard({
         role="button"
         tabIndex={0}
         title={`Double-click to connect to ${connection.name}`}
-        aria-label={`${connection.name}, ${connection.status}${
+        aria-label={`${connection.name}, ${connection.status}, ${lastConnected}${
           connection.latency ? `, ${connection.latency} milliseconds` : ""
         }`}
         onClick={select}
@@ -282,6 +288,9 @@ function HostCard({
               tone={connectionTone(connection.status)}
               label={connection.status}
             />
+          </div>
+          <div className="mt-0.5 truncate text-[16px] leading-5 text-subtle">
+            {lastConnected}
           </div>
         </div>
       </div>
@@ -371,6 +380,10 @@ function HostListRow({
   const openSftp = useShellStore((state) => state.openSftp);
   const active = activeConnectionId === connection.id;
   const otherFolders = folders.filter((folder) => folder !== connection.group);
+  const lastConnected =
+    connection.lastUsed === "never"
+      ? "Never connected"
+      : `Last connected ${formatLastUsed(connection.lastUsed)}`;
 
   function select() {
     setActiveConnectionId(connection.id);
@@ -381,7 +394,7 @@ function HostListRow({
     <div
       role="button"
       tabIndex={0}
-      aria-label={`${connection.name}, ${connection.status}`}
+      aria-label={`${connection.name}, ${connection.status}, ${lastConnected}`}
       onClick={select}
       onDoubleClick={onConnect}
       onKeyDown={(event) => {
@@ -408,6 +421,7 @@ function HostListRow({
         <div className="mt-0.5 truncate font-mono text-[16px] text-subtle">
           {connection.user}@{connection.host}:{connection.port}
         </div>
+        <div className="truncate text-[16px] text-subtle">{lastConnected}</div>
       </div>
       <div className="hidden w-[180px] shrink-0 flex-wrap gap-1 xl:flex">
         {connection.tags.map((tag) => (
@@ -1007,6 +1021,10 @@ export function ConnectionsView() {
         <div className="mb-2.5 mt-7 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="text-lg font-semibold leading-6 text-text">Hosts</h2>
+            <InfoTip label="host status" className="h-5 w-5">
+              Online needs an active SSH session or SFTP workspace. Last
+              connected is kept after tabs close or the app restarts.
+            </InfoTip>
             {folderFilter && (
               <button
                 type="button"

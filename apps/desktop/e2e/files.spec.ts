@@ -281,6 +281,55 @@ test.describe("SFTP file browser filters", () => {
   });
 });
 
+test.describe("host presence", () => {
+  test("a workspace marks the host online and closing its last tab resets it", async ({
+    page,
+  }) => {
+    const host = makeHost({
+      id: "presence-host",
+      name: "presence-host",
+      host: "presence.example",
+      user: "tester",
+    });
+    await installTauriBridge(page, {
+      hosts: [host],
+      remoteFiles: {
+        "": {
+          path: ROOT,
+          files: [
+            {
+              name: "README.md",
+              path: `${ROOT}/README.md`,
+              kind: "file",
+              size: "42 B",
+              modified: "Nov 29 08:10",
+            },
+          ],
+        },
+      },
+    });
+    await gotoHosts(page);
+    await page
+      .getByRole("button", { name: "Actions for presence-host" })
+      .click();
+    await page.getByRole("menuitem", { name: "Open SFTP" }).click();
+    await expect(page.getByRole("heading", { name: "presence-host" })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^README\.md / }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Back to Hosts" }).click();
+    await expect(
+      page.getByRole("button", { name: /^presence-host, online/ }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Close SFTP" }).click();
+    await expect(
+      page.getByRole("button", { name: /^presence-host, offline/ }),
+    ).toBeVisible();
+  });
+});
+
 test.describe("workspace lifecycle", () => {
   test("infrastructure navigation only exists while a workspace is connected", async ({
     page,

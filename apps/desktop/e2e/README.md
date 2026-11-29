@@ -23,7 +23,8 @@ Coverage:
 - SSH keys page add/edit/delete, host usage counts, and key-path propagation to hosts
 - Private-key discovery from `~/.ssh` and bulk import
 - Pasting a private key, path validation, write conflicts, and permission-safe save flow
-- Offline hosts, verification success/failure, unsupported protocols
+- Offline hosts, last-connected timestamps, verification success/failure, unsupported protocols
+- Capability probes never mark an idle host online
 - Terminal output, input, resize, split panes, maximize, copy, clear, reconnect
 - Password-gated terminal authentication and host-key confirmation before the terminal
 - Immediate-exit and authentication-failure paths, host status integrity

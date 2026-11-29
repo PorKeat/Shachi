@@ -132,6 +132,7 @@ export function AppShell() {
     (state) => state.setActiveConnectionId,
   );
   const hosts = useConnectionsStore((state) => state.hosts);
+  const sessionCounts = useConnectionsStore((state) => state.sessionCounts);
   const activeHost = hosts.find((host) => host.id === activeConnectionId);
   const connectedHost = useConnectedHost();
   const probeHostId = connectedHost?.id ?? activeConnectionId;
@@ -245,6 +246,18 @@ export function AppShell() {
     if (!connectedHost || !isNativeBackend()) return;
     scanHostDatabases(connectedHost);
   }, [connectedHost, scanHostDatabases]);
+
+  useEffect(() => {
+    const workspaceId = connectedHost?.id ?? "";
+    const state = useConnectionsStore.getState();
+    for (const host of state.hosts) {
+      const live =
+        host.id === workspaceId || (state.sessionCounts[host.id] ?? 0) > 0;
+      if (!live && host.status === "online") {
+        state.updateHost({ ...host, status: "offline" });
+      }
+    }
+  }, [connectedHost, sessionCounts]);
 
   useEffect(() => {
     if (connectedHost) return;

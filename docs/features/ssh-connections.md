@@ -18,6 +18,8 @@ Securely connect to remote Linux servers and keep sessions healthy.
 - Terminal sessions stay mounted while another workspace tab is active, and close when the terminal tab closes.
 - Disconnect closes every host tab, clears the workspace host, and returns to Hosts.
 - Host-scoped tabs, sidebar entries, and command-palette entries are hidden when no host is connected.
+- A host shows online only while an SSH session or SFTP workspace is active. Closing the workspace or restarting the app returns it to offline, while the last successful connection time is kept and shown on host cards and the inspector.
+- Capability probes update the remote OS and distribution, but never change the host's online status.
 - Settings opens inside the main area with its own secondary navigation instead of replacing the sidebar.
 - Connection timeout and session management.
 - Host profiles start empty; no seeded fixture hosts are loaded.
