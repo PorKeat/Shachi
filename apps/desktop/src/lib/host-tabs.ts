@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Boxes,
   Container,
+  Database,
   FolderOpen,
   FolderSync,
   SquareTerminal,
@@ -15,6 +16,7 @@ export const hostTabOrder: HostTab[] = [
   "terminal",
   "sftp",
   "monitoring",
+  "databases",
   "docker",
   "kubernetes",
   "ports",
@@ -39,6 +41,11 @@ export const hostTabMeta: Record<
     label: "Monitoring",
     icon: Activity,
     closeLabel: "Close Monitoring",
+  },
+  databases: {
+    label: "Databases",
+    icon: Database,
+    closeLabel: "Close Databases",
   },
   docker: { label: "Docker", icon: Container, closeLabel: "Close Docker" },
   kubernetes: {

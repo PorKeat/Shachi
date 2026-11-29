@@ -5,6 +5,7 @@
   "permissions": [
     "core:default",
     "allow-backend-info",
+    "allow-ssh-database-scan",
     "allow-known-hosts-list",
     "allow-ssh-monitor-snapshot",
     "allow-ssh-config-list",

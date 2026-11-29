@@ -27,6 +27,7 @@ export type HostTab = Extract<
   | "explorer"
   | "terminal"
   | "sftp"
+  | "databases"
   | "docker"
   | "kubernetes"
   | "monitoring"
@@ -37,6 +38,7 @@ const HOST_TAB_SET = new Set<Section>([
   "explorer",
   "terminal",
   "sftp",
+  "databases",
   "docker",
   "kubernetes",
   "monitoring",

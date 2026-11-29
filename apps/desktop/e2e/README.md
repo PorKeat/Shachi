@@ -24,6 +24,7 @@ Coverage:
 - Docker/Kubernetes capability loading, success, failure, caching, nav gating
 - Connected-host sidebar focus, host-scoped page pinning, and disconnect teardown
 - Live monitoring values, manual refresh, error handling, and honest browser-preview state
+- Host-scoped database detection, connection handoff, empty/error states, and browser-preview gating
 - Stable workspace tabs, background terminal sessions, sidebar toggling, and settings navigation
 - Snippet add/copy/search/persistence/delete and empty states
 - Empty notifications, command-palette host search and infrastructure filtering

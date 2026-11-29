@@ -49,6 +49,7 @@ const hostScopedNav = new Set<Section>([
   "explorer",
   "sftp",
   "terminal",
+  "databases",
   "docker",
   "kubernetes",
   "monitoring",

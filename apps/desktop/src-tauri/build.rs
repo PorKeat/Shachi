@@ -2,6 +2,7 @@ fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "backend_info",
+            "ssh_database_scan",
             "known_hosts_list",
             "ssh_monitor_snapshot",
             "ssh_config_list",

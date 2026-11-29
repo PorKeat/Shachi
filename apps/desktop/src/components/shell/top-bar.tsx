@@ -371,7 +371,6 @@ export function TopBar() {
                             tab.id !== "explorer" &&
                               tab.id !== "terminal" &&
                               tab.id !== "sftp" &&
-                              !active &&
                               "hidden xl:inline",
                           )}
                         >

@@ -84,6 +84,22 @@ export interface E2ECapability {
   };
 }
 
+export interface E2EDatabase {
+  id: string;
+  engine: "postgresql" | "mysql" | "mariadb" | "redis" | "mongodb";
+  label: string;
+  version?: string;
+  status: "running" | "installed";
+  address: string;
+  host: string;
+  port?: number;
+  socket?: string;
+  client?: string;
+  clientCommand?: string;
+  processRunning: boolean;
+  portListening: boolean;
+}
+
 export interface E2EMonitorDisk {
   filesystem: string;
   mount: string;
@@ -129,6 +145,9 @@ export interface E2EScenario {
   monitor?: E2EMonitorSnapshot;
   monitorError?: string;
   monitorDelayMs?: number;
+  databases?: E2EDatabase[];
+  databaseScanError?: string;
+  databaseScanDelayMs?: number;
   knownHosts?: {
     path: string;
     entries: E2EKnownHost[];
@@ -566,6 +585,17 @@ export async function installTauriBridge(
             throw new Error(config.monitorError);
           }
           return { ...DEFAULT_MONITOR, ...config.monitor, durationMs: 24 };
+        }
+
+        if (command === "ssh_database_scan") {
+          await sleep(config.databaseScanDelayMs ?? 30);
+          if (config.databaseScanError) {
+            throw new Error(config.databaseScanError);
+          }
+          return {
+            databases: config.databases ?? [],
+            durationMs: 24,
+          };
         }
 
         if (command === "ssh_session_open") {

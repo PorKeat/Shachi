@@ -10,10 +10,11 @@ Securely connect to remote Linux servers and keep sessions healthy.
 - Connection status and automatic reconnection with backoff.
 - Connecting opens Project, Terminal, and SFTP workspace tabs in that order.
 - Connecting keeps the sidebar open and pins the host in a compact card with its OS mark, address, latency, and disconnect action.
-- Host features open in a dedicated workspace tab bar below the top bar: Project, Terminal, SFTP, Monitoring, Docker, Kubernetes, and Port forwarding. Each tab can be closed independently.
+- Host features open in a dedicated workspace tab bar below the top bar: Project, Terminal, SFTP, Monitoring, Databases, Docker, Kubernetes, and Port forwarding. Each tab can be closed independently.
 - The sidebar stays stable while switching features. It groups every host feature under **This host** and app-level pages under **General**.
 - The sidebar can be collapsed independently of the workspace tabs.
 - Docker and Kubernetes only appear when the connected host supports them.
+- Databases is available only while connected and scans the host for PostgreSQL, MySQL/MariaDB, Redis, and MongoDB.
 - Terminal sessions stay mounted while another workspace tab is active, and close when the terminal tab closes.
 - Disconnect closes every host tab, clears the workspace host, and returns to Hosts.
 - Host-scoped tabs, sidebar entries, and command-palette entries are hidden when no host is connected.

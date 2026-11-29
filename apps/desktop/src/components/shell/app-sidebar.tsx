@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Database,
   Fingerprint,
   LoaderCircle,
   LogOut,
@@ -33,7 +32,6 @@ interface SidebarNavItem {
 
 const workspaceNav: SidebarNavItem[] = [
   { id: "connections", label: "Hosts", icon: Server },
-  { id: "databases", label: "Databases", icon: Database },
   { id: "known-hosts", label: "Known hosts", icon: Fingerprint },
   { id: "logs", label: "Logs", icon: ScrollText },
 ];

@@ -159,7 +159,7 @@ test("paginates grouped known hosts and shows the page range", async ({
   await expect(page.getByText("Showing 1–10 of 12")).toBeVisible();
 });
 
-test("browser preview hides desktop-only pages and database fixtures", async ({
+test("browser preview hides desktop-only and host-scoped pages", async ({
   page,
 }) => {
   await installTauriBridge(page, { native: false, hosts: [] });
@@ -168,10 +168,11 @@ test("browser preview hides desktop-only pages and database fixtures", async ({
   await expect(
     page.getByRole("button", { name: "Known hosts", exact: true }),
   ).toHaveCount(0);
-
-  await page.getByRole("button", { name: "Databases", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Databases" })).toBeVisible();
-  await expect(page.getByText("No database connections")).toBeVisible();
-  await expect(page.getByText("Production", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("New connection", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Databases", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Monitoring", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByText("No database connections")).toHaveCount(0);
 });

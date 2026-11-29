@@ -18,11 +18,14 @@ Connect to remote databases through SSH tunnels and work with them in place.
 - Read-write query and row editing with confirmation for destructive actions.
 - Optional read-only mode where the engine and connection allow it.
 
-## Current State
+## Current state
 
-- The database view is present but not connected to a transport.
+- Databases is a host-scoped workspace tab and is hidden until an SSH host is connected.
+- The app scans PostgreSQL, MySQL, MariaDB, Redis, and MongoDB with one read-only OpenSSH batch command.
+- Detection reports the server version, running or installed state, default/custom listening port, socket, client availability, and a ready-to-run client command.
+- The connection sheet copies the detected client command and opens the host terminal. This is a temporary manual connection path; it does not store credentials or run database clients in the background.
+- Local database drivers, direct-tcpip tunnels, schema browsing, and the SQL query workspace are still planned.
 - No fixture connections, tables, or query rows are loaded.
-- Creating connections and running queries will be enabled when the database transport lands.
 
 ## Rules
 

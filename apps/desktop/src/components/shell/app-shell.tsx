@@ -62,6 +62,8 @@ function MainArea() {
         return <KubernetesView key={key} />;
       case "monitoring":
         return <MonitoringView key={key} />;
+      case "databases":
+        return <DatabaseView key={key} />;
       case "ports":
         return <PortsView key={key} />;
     }
@@ -109,7 +111,6 @@ function MainArea() {
           className="flex h-full min-h-0 flex-col"
         >
           {section === "connections" && <ConnectionsView />}
-          {section === "databases" && <DatabaseView />}
           {section === "logs" && <LogsView />}
           {section === "known-hosts" && <KnownHostsView />}
           {section === "settings" && <SettingsView />}
@@ -206,6 +207,7 @@ export function AppShell() {
       section === "docker" ||
       section === "kubernetes" ||
       section === "monitoring" ||
+      section === "databases" ||
       section === "ports"
     ) {
       setSection("connections");
