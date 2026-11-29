@@ -6,6 +6,7 @@ export interface SshTestRequest {
   user: string;
   timeoutSecs?: number;
   password?: string;
+  identityFile?: string;
 }
 
 export interface SshTestResult {
@@ -20,6 +21,7 @@ export interface SshCapabilitiesRequest {
   port: number;
   user: string;
   timeoutSecs?: number;
+  identityFile?: string;
 }
 
 export interface HostCapabilityResult {
@@ -54,6 +56,7 @@ export interface SshSessionRequest {
   cols: number;
   rows: number;
   password?: string;
+  identityFile?: string;
 }
 
 export interface SshSessionDataEvent {

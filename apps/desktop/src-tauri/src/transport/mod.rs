@@ -10,6 +10,16 @@ pub struct SshTarget {
     pub port: u16,
     pub user: String,
     pub timeout_secs: u64,
+    pub identity_file: Option<String>,
+}
+
+pub fn expand_identity_file(path: &str) -> String {
+    if let Some(rest) = path.strip_prefix("~/") {
+        if let Ok(home) = std::env::var("HOME") {
+            return std::path::Path::new(&home).join(rest).display().to_string();
+        }
+    }
+    path.to_string()
 }
 
 #[derive(Debug, Clone, Serialize)]

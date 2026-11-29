@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use tokio::{io::AsyncWriteExt, process::Command, time::timeout};
 
 use crate::security::validation;
+use crate::transport::expand_identity_file;
 
 const MAX_ENTRIES: usize = 1_000;
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
@@ -16,6 +17,8 @@ pub struct RemotePathRequest {
     pub user: String,
     #[serde(default)]
     pub path: String,
+    #[serde(default)]
+    pub identity_file: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -45,6 +48,7 @@ pub struct RemoteFileContent {
 
 pub async fn list(request: RemotePathRequest) -> Result<RemoteListResult, String> {
     validation::validate_ssh_target(&request.host, request.port, &request.user)?;
+    validation::validate_identity_file(request.identity_file.as_deref())?;
     let requested = validate_remote_path(&request.path)?;
 
     let mut script = String::from("pwd\n");
@@ -109,6 +113,7 @@ pub async fn list(request: RemotePathRequest) -> Result<RemoteListResult, String
 
 pub async fn read(request: RemotePathRequest) -> Result<RemoteFileContent, String> {
     validation::validate_ssh_target(&request.host, request.port, &request.user)?;
+    validation::validate_identity_file(request.identity_file.as_deref())?;
     let path = validate_remote_path(&request.path)?;
     if path.is_empty() {
         return Err("Choose a file to open.".to_string());
@@ -211,27 +216,38 @@ async fn run_sftp(
     request: &RemotePathRequest,
     script: &str,
 ) -> Result<std::process::Output, String> {
-    let mut child = Command::new("sftp")
-        .args([
-            "-q",
-            "-b",
-            "-",
-            "-P",
-            &request.port.to_string(),
-            "-o",
-            "BatchMode=yes",
-            "-o",
-            "StrictHostKeyChecking=yes",
-            "-o",
-            "ConnectTimeout=8",
-            "-o",
-            "ServerAliveInterval=15",
-            "-o",
-            "ServerAliveCountMax=1",
-            "-o",
-            "LogLevel=ERROR",
-            &format!("{}@{}", request.user, request.host),
-        ])
+    let mut command = Command::new("sftp");
+    command.args([
+        "-q",
+        "-b",
+        "-",
+        "-P",
+        &request.port.to_string(),
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "StrictHostKeyChecking=yes",
+        "-o",
+        "ConnectTimeout=8",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "ServerAliveCountMax=1",
+        "-o",
+        "LogLevel=ERROR",
+    ]);
+    if let Some(identity_file) = request
+        .identity_file
+        .as_deref()
+        .filter(|path| !path.trim().is_empty())
+    {
+        command
+            .arg("-i")
+            .arg(expand_identity_file(identity_file))
+            .args(["-o", "IdentitiesOnly=yes"]);
+    }
+    let mut child = command
+        .arg(format!("{}@{}", request.user, request.host))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

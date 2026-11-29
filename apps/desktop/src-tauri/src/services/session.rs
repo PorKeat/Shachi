@@ -12,7 +12,10 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
 use crate::security::validation;
-use crate::transport::askpass::{self, AskpassFile};
+use crate::transport::{
+    askpass::{self, AskpassFile},
+    expand_identity_file,
+};
 
 pub const SESSION_DATA_EVENT: &str = "ssh-session-data";
 pub const SESSION_EXIT_EVENT: &str = "ssh-session-exit";
@@ -35,6 +38,8 @@ pub struct SshSessionRequest {
     pub rows: u16,
     #[serde(default)]
     pub password: Option<String>,
+    #[serde(default)]
+    pub identity_file: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -91,6 +96,7 @@ pub fn open<R: tauri::Runtime>(
     request: SshSessionRequest,
 ) -> Result<(), String> {
     validation::validate_ssh_target(&request.host, request.port, &request.user)?;
+    validation::validate_identity_file(request.identity_file.as_deref())?;
     validate_session_id(&request.session_id)?;
     let cols = clamp_dimension(request.cols, 2, MAX_COLUMNS);
     let rows = clamp_dimension(request.rows, 1, MAX_ROWS);
@@ -323,7 +329,7 @@ fn remove_if_current(
 }
 
 fn ssh_args(request: &SshSessionRequest) -> Vec<String> {
-    vec![
+    let mut args = vec![
         "-tt".to_string(),
         "-o".to_string(),
         "StrictHostKeyChecking=yes".to_string(),
@@ -335,10 +341,21 @@ fn ssh_args(request: &SshSessionRequest) -> Vec<String> {
         "ServerAliveCountMax=3".to_string(),
         "-o".to_string(),
         "NumberOfPasswordPrompts=1".to_string(),
-        "-p".to_string(),
-        request.port.to_string(),
-        format!("{}@{}", request.user, request.host),
-    ]
+    ];
+    if let Some(identity_file) = request
+        .identity_file
+        .as_deref()
+        .filter(|path| !path.trim().is_empty())
+    {
+        args.push("-i".to_string());
+        args.push(expand_identity_file(identity_file));
+        args.push("-o".to_string());
+        args.push("IdentitiesOnly=yes".to_string());
+    }
+    args.push("-p".to_string());
+    args.push(request.port.to_string());
+    args.push(format!("{}@{}", request.user, request.host));
+    args
 }
 
 fn validate_session_id(session_id: &str) -> Result<(), String> {
@@ -371,6 +388,7 @@ mod tests {
             cols: 120,
             rows: 40,
             password: None,
+            identity_file: None,
         }
     }
 
@@ -395,6 +413,16 @@ mod tests {
         assert!(args.contains(&"2222".to_string()));
         assert!(args.contains(&"deploy@10.24.8.14".to_string()));
         assert!(args.contains(&"-tt".to_string()));
+    }
+
+    #[test]
+    fn identity_file_is_forwarded_with_identities_only() {
+        let mut request = request();
+        request.identity_file = Some("/tmp/test-key".to_string());
+        let args = ssh_args(&request);
+        let joined = args.join(" ");
+        assert!(joined.contains("-i /tmp/test-key"));
+        assert!(joined.contains("IdentitiesOnly=yes"));
     }
 
     #[test]

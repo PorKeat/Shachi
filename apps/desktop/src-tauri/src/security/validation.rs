@@ -7,6 +7,23 @@ pub fn validate_ssh_target(host: &str, port: u16, user: &str) -> Result<(), Stri
     Ok(())
 }
 
+pub fn validate_identity_file(path: Option<&str>) -> Result<(), String> {
+    let Some(path) = path else {
+        return Ok(());
+    };
+    let path = path.trim();
+    if path.is_empty() {
+        return Ok(());
+    }
+    if path.chars().any(char::is_control) {
+        return Err("SSH key path contains unsupported control characters.".to_string());
+    }
+    if !(path.starts_with('/') || path.starts_with("~/")) {
+        return Err("SSH key path must be absolute or start with ~/.".to_string());
+    }
+    Ok(())
+}
+
 fn validate_host(host: &str) -> Result<(), String> {
     let host = host.trim();
     if host.is_empty() {
@@ -66,6 +83,16 @@ mod tests {
     fn accepts_regular_targets() {
         assert!(validate_ssh_target("10.24.8.14", 22, "deploy").is_ok());
         assert!(validate_ssh_target("[::1]", 2222, "ops.user").is_ok());
+    }
+
+    #[test]
+    fn validates_identity_file_paths() {
+        assert!(validate_identity_file(None).is_ok());
+        assert!(validate_identity_file(Some("")).is_ok());
+        assert!(validate_identity_file(Some("~/.ssh/id_ed25519")).is_ok());
+        assert!(validate_identity_file(Some("/Users/test/.ssh/key")).is_ok());
+        assert!(validate_identity_file(Some("relative/key")).is_err());
+        assert!(validate_identity_file(Some("~/.ssh/key\n-oProxyCommand=bad")).is_err());
     }
 
     #[test]

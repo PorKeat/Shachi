@@ -11,6 +11,7 @@ export interface Connection {
   host: string;
   user: string;
   port: number;
+  identityFile?: string;
   status: ConnectionStatus;
   group: string;
   tags: string[];

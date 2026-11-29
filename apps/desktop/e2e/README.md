@@ -18,6 +18,7 @@ Coverage:
 - Empty host state, create/edit validation, persistence across reloads
 - Quick connect, imports, folders, search, grid/list layouts
 - SSH config alias/user/port repair for passwordless key auth
+- Reusable SSH key credentials, host selection, persistence, and identity-file forwarding
 - Offline hosts, verification success/failure, unsupported protocols
 - Terminal output, input, resize, split panes, maximize, copy, clear, reconnect
 - Password-gated terminal authentication and host-key confirmation before the terminal

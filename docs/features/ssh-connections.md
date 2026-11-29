@@ -24,6 +24,8 @@ Securely connect to remote Linux servers and keep sessions healthy.
 - Profiles created in the app persist locally and are rehydrated on launch.
 - Hosts can be imported from pasted `user@host` lines or selected from `~/.ssh/config`.
 - Imported and alias-named profiles sync their alias, user, and port from `~/.ssh/config` on launch. This keeps `IdentityFile` and `IdentitiesOnly` effective and avoids overriding the config user with the local account name.
+- SSH key credentials are reusable path-based entries with a display name. The host editor lists them in a dropdown and supports adding, reusing, and removing them. Multiple hosts can select the same key.
+- Selecting a key passes `-i <path>` and `-o IdentitiesOnly=yes` to OpenSSH, SFTP, monitoring, and database probes. Only the path is stored; private key contents remain on disk. Key paths beginning with `~/` are expanded at connection time.
 - SSH config import is read-only: concrete `Host` entries are previewed, selected explicitly, and imported as local profiles. Wildcard and `Match` blocks are skipped.
 - One multiplexed SSH connection per host (planned; the current build opens a PTY-backed OpenSSH process per terminal pane).
 - Interactive authentication is preflighted before the terminal opens. Password-required hosts get a dedicated password page, and host-key issues get a confirmation page instead of a raw terminal prompt.

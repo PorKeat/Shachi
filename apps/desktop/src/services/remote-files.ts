@@ -23,6 +23,7 @@ export interface RemoteTarget {
   host: string;
   port: number;
   user: string;
+  identityFile?: string;
 }
 
 export async function listRemoteFiles(

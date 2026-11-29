@@ -287,6 +287,7 @@ export function TerminalPane({
   const targetHost = connection?.host;
   const targetPort = connection?.port;
   const targetUser = connection?.user;
+  const targetIdentityFile = connection?.identityFile;
   const prompt = connection ? `${connection.user}@${connection.name}` : "local";
   const terminalInteractive =
     native && connection !== undefined && (!gated || authState === "ready");
@@ -300,6 +301,7 @@ export function TerminalPane({
       host: targetHost,
       port: targetPort,
       user: targetUser,
+      identityFile: targetIdentityFile,
       timeoutSecs: 8,
     })
       .then((result) => {
@@ -337,6 +339,7 @@ export function TerminalPane({
     native,
     targetHost,
     targetId,
+    targetIdentityFile,
     targetPort,
     targetUser,
   ]);
@@ -353,6 +356,7 @@ export function TerminalPane({
         host: targetHost,
         port: targetPort,
         user: targetUser,
+        identityFile: targetIdentityFile,
         timeoutSecs: 8,
         password: passwordDraft,
       });

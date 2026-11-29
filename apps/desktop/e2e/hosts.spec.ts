@@ -18,10 +18,22 @@ async function hostState(page: Page) {
               host: string;
               user: string;
               port: number;
+              identityFile?: string;
               tags: string[];
             }>;
             folders: string[];
           };
+        })
+      : null;
+  });
+}
+
+async function keyState(page: Page) {
+  return page.evaluate(() => {
+    const value = localStorage.getItem("shachi-ssh-keys");
+    return value
+      ? (JSON.parse(value) as {
+          state: { keys: Array<{ name: string; path: string }> };
         })
       : null;
   });
@@ -163,6 +175,68 @@ test.describe("hosts workspace", () => {
     await expect(page.locator(".xterm")).toHaveCount(0);
   });
 
+  test("creates reusable SSH keys and applies them to hosts", async ({ page }) => {
+    await installTauriBridge(page, { hosts: [] });
+    await gotoHosts(page);
+
+    await page.getByRole("button", { name: "New host" }).first().click();
+    const editor = page.getByRole("dialog").filter({ hasText: "New host" });
+    await editor.getByLabel("Name").fill("key-host");
+    await editor.getByLabel("Host").fill("key.example");
+    await editor.getByLabel("User").fill("tester");
+    await editor.getByRole("button", { name: "Manage keys" }).click();
+
+    const keyDialog = page
+      .getByRole("dialog")
+      .filter({ hasText: "Reusable private key paths" });
+    await keyDialog.getByLabel("Name").fill("Shared key");
+    await keyDialog.getByLabel("Key path").fill("~/.ssh/shared-key");
+    await keyDialog.getByRole("button", { name: "Add key" }).click();
+    await expect(keyDialog).toBeHidden();
+    await expect(
+      editor.getByRole("combobox", { name: "SSH key" }),
+    ).toContainText("Shared key · ~/.ssh/shared-key");
+    await editor.getByRole("button", { name: "Create host" }).click();
+    await expect(editor).toBeHidden();
+
+    const created = await hostState(page);
+    expect(created?.state.hosts[0]?.identityFile).toBe("~/.ssh/shared-key");
+    const keys = await keyState(page);
+    expect(keys?.state.keys).toHaveLength(1);
+    expect(keys?.state.keys[0]?.path).toBe("~/.ssh/shared-key");
+
+    await page.reload();
+    await page.getByRole("button", { name: "New host" }).first().click();
+    const secondEditor = page.getByRole("dialog").filter({ hasText: "New host" });
+    await secondEditor.getByLabel("Name").fill("key-host-2");
+    await secondEditor.getByLabel("Host").fill("key2.example");
+    await secondEditor.getByLabel("User").fill("tester");
+    await secondEditor.getByRole("combobox", { name: "SSH key" }).click();
+    await page
+      .getByRole("option", { name: "Shared key · ~/.ssh/shared-key" })
+      .click();
+    await secondEditor.getByRole("button", { name: "Create host" }).click();
+    await expect(secondEditor).toBeHidden();
+
+    const hosts = await hostState(page);
+    const second = hosts?.state.hosts.find(
+      (host) => host.name === "key-host-2",
+    );
+    expect(second?.identityFile).toBe("~/.ssh/shared-key");
+
+    await page
+      .getByRole("button", { name: "Connect to key-host", exact: true })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Open terminal" })
+      .click();
+    const open = await waitForBridgeCommand(page, "ssh_session_open");
+    expect(
+      (open.args.request as { identityFile?: string }).identityFile,
+    ).toBe("~/.ssh/shared-key");
+  });
+
   test("quick connect creates one reusable profile and rejects bad commands", async ({
     page,
   }) => {
@@ -289,16 +363,36 @@ test.describe("hosts workspace", () => {
       })
       .toBe("Node1|porkeat|2222");
 
+    const repaired = await hostState(page);
+    const repairedHost = repaired?.state.hosts.find(
+      (item) => item.name === "Node1",
+    );
+    expect(repairedHost?.identityFile).toBe("~/.ssh/unity-workspace-key");
+    const repairedKeys = await keyState(page);
+    expect(
+      repairedKeys?.state.keys.some(
+        (key) => key.path === "~/.ssh/unity-workspace-key",
+      ),
+    ).toBe(true);
+
     await page.getByRole("button", { name: "Connect to Node1" }).click();
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Open terminal" })
       .click();
     const open = await waitForBridgeCommand(page, "ssh_session_open");
-    expect(open.args.request as { host: string; user: string; port: number }).toMatchObject({
+    expect(
+      open.args.request as {
+        host: string;
+        user: string;
+        port: number;
+        identityFile?: string;
+      },
+    ).toMatchObject({
       host: "Node1",
       user: "porkeat",
       port: 2222,
+      identityFile: "~/.ssh/unity-workspace-key",
     });
   });
 
@@ -340,6 +434,12 @@ test.describe("hosts workspace", () => {
         return `${host?.host}|${host?.user}|${host?.port}`;
       })
       .toBe("production-drive|ubuntu|22");
+
+    const repaired = await hostState(page);
+    const repairedHost = repaired?.state.hosts.find(
+      (item) => item.name === "legacy-ip",
+    );
+    expect(repairedHost?.identityFile).toBe("~/.ssh/unity-workspace-key");
 
     await page.getByRole("button", { name: "Connect to legacy-ip" }).click();
     await page
@@ -393,6 +493,12 @@ test.describe("hosts workspace", () => {
         return `${host?.host}|${host?.user}|${host?.port}`;
       })
       .toBe("production-drive|ubuntu|22");
+
+    const repaired = await hostState(page);
+    const repairedHost = repaired?.state.hosts.find(
+      (item) => item.name === "production-drive",
+    );
+    expect(repairedHost?.identityFile).toBe("~/.ssh/unity-workspace-key");
 
     await page
       .getByRole("button", { name: "Connect to production-drive" })
@@ -463,7 +569,14 @@ test.describe("hosts workspace", () => {
     expect(imported?.host).toBe("prod-api");
     expect(imported?.user).toBe("deploy");
     expect(imported?.port).toBe(2222);
+    expect(imported?.identityFile).toBe("~/.ssh/id_ed25519");
     expect(imported?.tags).toContain("ssh-config");
+    const importedKeys = await keyState(page);
+    expect(
+      importedKeys?.state.keys.some(
+        (key) => key.path === "~/.ssh/id_ed25519",
+      ),
+    ).toBe(true);
   });
 
   test("creates, rejects duplicate, renames, and deletes folders", async ({

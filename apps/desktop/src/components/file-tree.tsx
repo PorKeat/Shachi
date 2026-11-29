@@ -31,8 +31,18 @@ function FileIcon({ name, className }: { name: string; className?: string }) {
   return <FileText className={className} />;
 }
 
-function remoteTarget(host: { host: string; port: number; user: string }) {
-  return { host: host.host, port: host.port, user: host.user };
+function remoteTarget(host: {
+  host: string;
+  port: number;
+  user: string;
+  identityFile?: string;
+}) {
+  return {
+    host: host.host,
+    port: host.port,
+    user: host.user,
+    identityFile: host.identityFile,
+  };
 }
 
 export function FileTree({
@@ -80,13 +90,19 @@ export function FileTree({
   const targetHost = host?.host;
   const targetPort = host?.port;
   const targetUser = host?.user;
+  const targetIdentityFile = host?.identityFile;
 
   useEffect(() => {
     if (!native || !targetId || !targetHost || !targetPort || !targetUser) return;
 
     let cancelled = false;
     listRemoteFiles(
-      { host: targetHost, port: targetPort, user: targetUser },
+      {
+        host: targetHost,
+        port: targetPort,
+        user: targetUser,
+        identityFile: targetIdentityFile,
+      },
       "",
     )
       .then((result) => {
@@ -116,7 +132,14 @@ export function FileTree({
     return () => {
       cancelled = true;
     };
-  }, [native, targetId, targetHost, targetPort, targetUser]);
+  }, [
+    native,
+    targetHost,
+    targetId,
+    targetIdentityFile,
+    targetPort,
+    targetUser,
+  ]);
 
   async function toggleFolder(entry: RemoteFileEntry) {
     const next = new Set(expanded);

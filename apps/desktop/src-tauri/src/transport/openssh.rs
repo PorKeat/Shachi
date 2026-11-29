@@ -135,6 +135,16 @@ fn base_command_with(target: &SshTarget, batch_mode: bool) -> Command {
         "-o",
         "LogLevel=ERROR",
     ]);
+    if let Some(identity_file) = target
+        .identity_file
+        .as_deref()
+        .filter(|path| !path.trim().is_empty())
+    {
+        command
+            .arg("-i")
+            .arg(super::expand_identity_file(identity_file))
+            .args(["-o", "IdentitiesOnly=yes"]);
+    }
     command
         .arg("-p")
         .arg(target.port.to_string())

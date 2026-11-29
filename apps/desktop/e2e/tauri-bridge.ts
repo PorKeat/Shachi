@@ -7,6 +7,7 @@ export interface E2EHost {
   host: string;
   user: string;
   port: number;
+  identityFile?: string;
   status: "online" | "degraded" | "offline";
   group: string;
   tags: string[];

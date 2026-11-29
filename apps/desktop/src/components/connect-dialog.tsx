@@ -75,6 +75,7 @@ export function ConnectDialog({
         host: host.host,
         port: host.port,
         user: host.user,
+        identityFile: host.identityFile,
         timeoutSecs: 8,
       });
       setVerifying(false);

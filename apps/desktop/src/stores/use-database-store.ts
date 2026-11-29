@@ -86,6 +86,7 @@ export const useDatabaseStore = create<DatabaseState>((set, get) => ({
         host: host.host,
         port: host.port,
         user: host.user,
+        identityFile: host.identityFile,
       }),
       SCAN_TIMEOUT_MS,
     )

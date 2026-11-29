@@ -203,13 +203,19 @@ export function MonitoringView() {
   const host = connectedHost?.host;
   const port = connectedHost?.port;
   const user = connectedHost?.user;
+  const identityFile = connectedHost?.identityFile;
 
   useEffect(() => {
     const targetHost = host;
     const targetPort = port;
     const targetUser = user;
     if (!native || !targetHost || !targetPort || !targetUser) return;
-    const target = { host: targetHost, port: targetPort, user: targetUser };
+    const target = {
+      host: targetHost,
+      port: targetPort,
+      user: targetUser,
+      identityFile,
+    };
     let cancelled = false;
     let busy = false;
 
@@ -245,7 +251,7 @@ export function MonitoringView() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [host, native, port, refreshNonce, user]);
+  }, [host, identityFile, native, port, refreshNonce, user]);
 
   if (!connectedHost) {
     return (

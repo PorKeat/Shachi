@@ -204,7 +204,12 @@ export function SftpView() {
     setRemoteError("");
     try {
       const result = await listRemoteFiles(
-        { host: nextHost.host, port: nextHost.port, user: nextHost.user },
+        {
+          host: nextHost.host,
+          port: nextHost.port,
+          user: nextHost.user,
+          identityFile: nextHost.identityFile,
+        },
         path,
       );
       const current = useConnectionsStore
@@ -252,6 +257,7 @@ export function SftpView() {
   const targetHost = host?.host;
   const targetPort = host?.port;
   const targetUser = host?.user;
+  const targetIdentityFile = host?.identityFile;
 
   useEffect(() => {
     if (!native || !targetId || !targetHost || !targetPort || !targetUser) {
@@ -259,7 +265,12 @@ export function SftpView() {
     }
     let cancelled = false;
     listRemoteFiles(
-      { host: targetHost, port: targetPort, user: targetUser },
+      {
+        host: targetHost,
+        port: targetPort,
+        user: targetUser,
+        identityFile: targetIdentityFile,
+      },
       "",
     )
       .then((result) => {
@@ -289,7 +300,14 @@ export function SftpView() {
     return () => {
       cancelled = true;
     };
-  }, [native, targetId, targetHost, targetPort, targetUser]);
+  }, [
+    native,
+    targetHost,
+    targetId,
+    targetIdentityFile,
+    targetPort,
+    targetUser,
+  ]);
 
   const filteredHosts = useMemo(() => {
     const query = hostSearch.trim().toLowerCase();
@@ -418,6 +436,7 @@ export function SftpView() {
                             host: host.host,
                             port: host.port,
                             user: host.user,
+                            identityFile: host.identityFile,
                           },
                           host.id,
                           entry.path,

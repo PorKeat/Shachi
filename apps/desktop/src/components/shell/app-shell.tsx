@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useDatabaseStore } from "@/stores/use-database-store";
+import { useKeyStore } from "@/stores/use-key-store";
 import { useLogsStore } from "@/stores/use-logs-store";
 import { useSnippetsStore } from "@/stores/use-snippets-store";
 import { useCapabilityStore } from "@/stores/use-capability-store";
@@ -154,7 +155,10 @@ export function AppShell() {
     migrateLegacyStorage();
     useShellStore.getState().hydrateTheme();
     useShellStore.getState().hydrateMotion();
-    void useConnectionsStore.persist.rehydrate().then(async () => {
+    void Promise.all([
+      useConnectionsStore.persist.rehydrate(),
+      useKeyStore.persist.rehydrate(),
+    ]).then(async () => {
       if (!isNativeBackend()) return;
       const hosts = useConnectionsStore.getState().hosts;
       if (hosts.length === 0) return;
@@ -188,19 +192,25 @@ export function AppShell() {
               (byAddress.length === 1 ? byAddress[0] : undefined)
             : byAliasHost ?? byNameAddress;
           if (!match) continue;
+          const identityFile = match.identityFile ?? host.identityFile;
+          if (match.identityFile) {
+            useKeyStore.getState().ensureKey(match.identityFile);
+          }
           // An explicit user overrides ~/.ssh/config. Keep alias hosts aligned
-          // with the config user and port so IdentityFile and IdentitiesOnly
-          // are applied without a password prompt.
+          // with the config user, port, and key so IdentityFile and
+          // IdentitiesOnly are applied without a password prompt.
           if (
             match.alias !== host.host ||
             match.user !== host.user ||
-            match.port !== host.port
+            match.port !== host.port ||
+            identityFile !== host.identityFile
           ) {
             useConnectionsStore.getState().updateHost({
               ...host,
               host: match.alias,
               user: match.user,
               port: match.port,
+              identityFile,
             });
           }
         }

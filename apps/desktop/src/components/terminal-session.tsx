@@ -383,6 +383,7 @@ export function TerminalSession({
           host: host.host,
           port: host.port,
           user: host.user,
+          identityFile: host.identityFile,
           cols: terminal.cols,
           rows: terminal.rows,
           password,
@@ -442,7 +443,16 @@ export function TerminalSession({
       terminal?.dispose();
       if (terminalRef.current === terminal) terminalRef.current = null;
     };
-  }, [attempt, host.host, host.id, host.port, host.user, native, password]);
+  }, [
+    attempt,
+    host.host,
+    host.id,
+    host.identityFile,
+    host.port,
+    host.user,
+    native,
+    password,
+  ]);
 
   return (
     <div className={cn("relative min-h-0 flex-1 bg-code", className)}>

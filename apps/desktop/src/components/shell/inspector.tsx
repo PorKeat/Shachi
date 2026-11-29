@@ -221,6 +221,9 @@ function ConnectionInspector() {
             )
           }
         />
+        {connection.identityFile && (
+          <DetailRow label="SSH key" value={connection.identityFile} />
+        )}
         {connection.latency > 0 && (
           <DetailRow label="Latency" value={`${connection.latency} ms`} />
         )}

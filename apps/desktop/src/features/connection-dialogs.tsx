@@ -1,8 +1,24 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { Check, KeyRound, RefreshCw, Search, Server } from "@/components/ui/icons";
+import {
+  Check,
+  KeyRound,
+  Plus,
+  RefreshCw,
+  Search,
+  Server,
+  Trash2,
+} from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Sheet,
   SheetContent,
@@ -22,6 +38,8 @@ import {
   type Connection,
 } from "@/lib/connections";
 import { cn } from "@/lib/utils";
+import { keyNameFromPath, validateKeyPath } from "@/lib/ssh-key";
+import { useKeyStore } from "@/stores/use-key-store";
 import { isNativeBackend } from "@/services/native-backend";
 import {
   listSshConfig,
@@ -35,6 +53,143 @@ function slugify(value: string) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "") || `host-${Date.now().toString(36)}`
+  );
+}
+
+function ManageKeysDialog({
+  open,
+  selectedPath,
+  onClose,
+  onAdded,
+  onRemoved,
+}: {
+  open: boolean;
+  selectedPath: string;
+  onClose: () => void;
+  onAdded: (path: string) => void;
+  onRemoved: (path: string) => void;
+}) {
+  const keys = useKeyStore((state) => state.keys);
+  const addKey = useKeyStore((state) => state.addKey);
+  const removeKey = useKeyStore((state) => state.removeKey);
+  const [name, setName] = useState("");
+  const [path, setPath] = useState("");
+  const [error, setError] = useState("");
+
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const pathError = validateKeyPath(path);
+    if (pathError) {
+      setError(pathError);
+      return;
+    }
+    const key = addKey(name || keyNameFromPath(path), path);
+    setName("");
+    setPath("");
+    setError("");
+    onAdded(key.path);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-w-[540px] p-5">
+        <DialogHeader>
+          <DialogTitle>SSH keys</DialogTitle>
+          <DialogDescription>
+            Reusable private key paths. Only the path is stored; key contents
+            stay on disk.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form noValidate onSubmit={add} className="mt-4 space-y-3">
+          <div className="grid gap-2 sm:grid-cols-[160px_1fr]">
+            <label className="block">
+              <span className="text-[16px] font-medium text-text">Name</span>
+              <Input
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setError("");
+                }}
+                placeholder="Unity workspace"
+                className="mt-1.5"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[16px] font-medium text-text">
+                Key path
+              </span>
+              <Input
+                value={path}
+                onChange={(event) => {
+                  setPath(event.target.value);
+                  setError("");
+                }}
+                placeholder="~/.ssh/id_ed25519"
+                className="mt-1.5 font-mono"
+              />
+            </label>
+          </div>
+          {error && <p className="text-[16px] text-danger">{error}</p>}
+          <Button type="submit" variant="primary" size="sm">
+            <Plus className="h-4 w-4" />
+            Add key
+          </Button>
+        </form>
+
+        <div className="mt-5">
+          <div className="text-[16px] font-medium text-text">Saved keys</div>
+          <div className="pd-scroll mt-2 max-h-[220px] space-y-1.5 pr-1">
+            {keys.length === 0 ? (
+              <p className="rounded-[8px] bg-surface px-3 py-2.5 text-[16px] text-subtle">
+                No saved keys yet. Add a path above.
+              </p>
+            ) : (
+              keys.map((key) => (
+                <div
+                  key={key.id}
+                  className="flex items-center gap-2 rounded-[8px] bg-surface px-3 py-2"
+                >
+                  <KeyRound className="h-4 w-4 shrink-0 text-subtle" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-[16px] font-medium text-text">
+                        {key.name}
+                      </span>
+                      {selectedPath === key.path && (
+                        <Check className="h-4 w-4 shrink-0 text-accent" />
+                      )}
+                    </div>
+                    <div className="truncate font-mono text-[16px] text-subtle">
+                      {key.path}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove ${key.name}`}
+                    title={`Remove ${key.name}`}
+                    onClick={() => {
+                      removeKey(key.id);
+                      onRemoved(key.path);
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <DialogFooter className="mt-4">
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            Close
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -57,7 +212,24 @@ export function HostEditorDialog({
   const [port, setPort] = useState(String(host?.port ?? 22));
   const [folder, setFolder] = useState(host?.group ?? folders[0] ?? "General");
   const [tags, setTags] = useState(host?.tags.join(", ") ?? "");
+  const [identityFile, setIdentityFile] = useState(host?.identityFile ?? "");
+  const [keyDialogOpen, setKeyDialogOpen] = useState(false);
   const [error, setError] = useState("");
+  const keys = useKeyStore((state) => state.keys);
+  const keySelectValue = identityFile || "__agent__";
+  const keyOptions = [
+    { value: "__agent__", label: "SSH agent / default keys" },
+    ...(identityFile && !keys.some((key) => key.path === identityFile)
+      ? [{ value: identityFile, label: `Current key · ${identityFile}` }]
+      : []),
+    ...keys.map((key) => ({
+      value: key.path,
+      label: `${key.name} · ${key.path}`,
+    })),
+  ];
+  const folderOptions = Array.from(
+    new Set(["General", folder, ...folders].filter(Boolean)),
+  );
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -87,6 +259,7 @@ export function HostEditorDialog({
       host: address.trim(),
       user: user.trim(),
       port: portValue,
+      identityFile: identityFile.trim() || undefined,
       group: folder,
       tags: tags
         .split(",")
@@ -96,6 +269,7 @@ export function HostEditorDialog({
   }
 
   return (
+    <>
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetContent side="right" className="w-full sm:max-w-[560px]">
         <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
@@ -160,12 +334,48 @@ export function HostEditorDialog({
                 className="mt-1.5 font-mono"
               />
             </label>
+            <div className="sm:col-span-2">
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <span className="text-[16px] font-medium text-text">
+                    SSH key
+                  </span>
+                  <SelectField
+                    value={keySelectValue}
+                    onValueChange={(value) =>
+                      setIdentityFile(value === "__agent__" ? "" : value)
+                    }
+                    options={keyOptions}
+                    label="SSH key"
+                    fullWidth
+                    className="mt-1.5 [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:truncate"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setKeyDialogOpen(true)}
+                >
+                  <KeyRound className="h-4 w-4" />
+                  Manage keys
+                </Button>
+              </div>
+              <p className="mt-1 text-[16px] leading-6 text-subtle">
+                {identityFile
+                  ? "Only this key is offered to the host (IdentitiesOnly)."
+                  : "Uses the SSH agent and OpenSSH default keys."}
+              </p>
+            </div>
             <div>
               <span className="text-[16px] font-medium text-text">Folder</span>
               <SelectField
                 value={folder}
                 onValueChange={setFolder}
-                options={folders.map((item) => ({ value: item, label: item }))}
+                options={folderOptions.map((item) => ({
+                  value: item,
+                  label: item,
+                }))}
                 label="Folder"
                 fullWidth
                 className="mt-1.5"
@@ -195,6 +405,19 @@ export function HostEditorDialog({
         </form>
       </SheetContent>
     </Sheet>
+    <ManageKeysDialog
+      open={keyDialogOpen}
+      selectedPath={identityFile}
+      onClose={() => setKeyDialogOpen(false)}
+      onAdded={(path) => {
+        setIdentityFile(path);
+        setKeyDialogOpen(false);
+      }}
+      onRemoved={(path) => {
+        if (identityFile === path) setIdentityFile("");
+      }}
+    />
+    </>
   );
 }
 
@@ -216,6 +439,7 @@ export function ImportHostsDialog({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const native = isNativeBackend();
+  const ensureKey = useKeyStore((state) => state.ensureKey);
 
   const parsed = useMemo(() => {
     return value
@@ -314,6 +538,7 @@ export function ImportHostsDialog({
       host: host.alias,
       user: host.user,
       port: host.port,
+      identityFile: host.identityFile,
       group: "Imported",
       tags: ["imported", "ssh-config"],
     });
@@ -332,6 +557,9 @@ export function ImportHostsDialog({
     if (selectedHosts.length === 0) {
       setError("Select at least one host from your SSH config.");
       return;
+    }
+    for (const host of selectedHosts) {
+      if (host.identityFile) ensureKey(host.identityFile);
     }
     onImport(
       selectedHosts.map((host, index) => configHostToConnection(host, index)),

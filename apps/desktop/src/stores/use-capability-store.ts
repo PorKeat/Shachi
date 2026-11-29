@@ -82,6 +82,7 @@ export const useCapabilityStore = create<CapabilityState>((set, get) => ({
       host: host.host,
       port: host.port,
       user: host.user,
+      identityFile: host.identityFile,
       timeoutSecs: 10,
     })
       .then((result) => {

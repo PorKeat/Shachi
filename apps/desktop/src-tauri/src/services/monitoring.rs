@@ -52,6 +52,8 @@ pub struct MonitorRequest {
     pub port: u16,
     pub user: String,
     pub timeout_secs: Option<u64>,
+    #[serde(default)]
+    pub identity_file: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -97,12 +99,14 @@ pub struct MonitorSnapshot {
 
 pub async fn snapshot(request: MonitorRequest) -> Result<MonitorSnapshot, String> {
     validation::validate_ssh_target(&request.host, request.port, &request.user)?;
+    validation::validate_identity_file(request.identity_file.as_deref())?;
 
     let target = SshTarget {
         host: request.host,
         port: request.port,
         user: request.user,
         timeout_secs: request.timeout_secs.unwrap_or(12).clamp(5, 30),
+        identity_file: request.identity_file.filter(|path| !path.trim().is_empty()),
     };
 
     let started = std::time::Instant::now();

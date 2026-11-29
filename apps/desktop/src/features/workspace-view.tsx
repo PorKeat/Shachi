@@ -159,6 +159,7 @@ export function WorkspaceView() {
                     host: connection.host,
                     port: connection.port,
                     user: connection.user,
+                    identityFile: connection.identityFile,
                   },
                   connection.id,
                   path,

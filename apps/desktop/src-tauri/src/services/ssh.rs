@@ -12,6 +12,8 @@ pub struct SshTestRequest {
     pub timeout_secs: Option<u64>,
     #[serde(default)]
     pub password: Option<String>,
+    #[serde(default)]
+    pub identity_file: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -36,12 +38,14 @@ impl From<SshProbeOutput> for SshTestResult {
 
 pub async fn test_connection(request: SshTestRequest) -> Result<SshTestResult, String> {
     validation::validate_ssh_target(&request.host, request.port, &request.user)?;
+    validation::validate_identity_file(request.identity_file.as_deref())?;
 
     let target = SshTarget {
         host: request.host,
         port: request.port,
         user: request.user,
         timeout_secs: request.timeout_secs.unwrap_or(8).clamp(3, 30),
+        identity_file: request.identity_file.filter(|path| !path.trim().is_empty()),
     };
 
     let output = match request.password.filter(|password| !password.is_empty()) {
@@ -65,6 +69,8 @@ pub struct SshCapabilitiesRequest {
     pub port: u16,
     pub user: String,
     pub timeout_secs: Option<u64>,
+    #[serde(default)]
+    pub identity_file: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -121,12 +127,14 @@ pub async fn probe_capabilities(
     request: SshCapabilitiesRequest,
 ) -> Result<SshCapabilitiesResult, String> {
     validation::validate_ssh_target(&request.host, request.port, &request.user)?;
+    validation::validate_identity_file(request.identity_file.as_deref())?;
 
     let target = SshTarget {
         host: request.host,
         port: request.port,
         user: request.user,
         timeout_secs: request.timeout_secs.unwrap_or(10).clamp(5, 30),
+        identity_file: request.identity_file.filter(|path| !path.trim().is_empty()),
     };
 
     let started = std::time::Instant::now();
