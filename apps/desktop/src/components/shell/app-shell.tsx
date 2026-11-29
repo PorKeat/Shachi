@@ -166,6 +166,9 @@ export function AppShell() {
       try {
         const config = await listSshConfig();
         for (const host of hosts) {
+          // A profile edited in Shachi keeps the user's values. Config sync
+          // only fills profiles that have not been manually saved.
+          if (host.configPinned) continue;
           const fromConfig = host.tags.includes("ssh-config");
           const byName = config.hosts.find(
             (entry) => entry.alias.toLowerCase() === host.name.toLowerCase(),

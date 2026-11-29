@@ -12,6 +12,7 @@ export interface Connection {
   user: string;
   port: number;
   identityFile?: string;
+  configPinned?: boolean;
   status: ConnectionStatus;
   group: string;
   tags: string[];

@@ -710,24 +710,25 @@ export function ConnectionsView() {
 
   function saveHost(next: Connection) {
     const editing = Boolean(hostEditor);
-    if (hosts.some((host) => host.id === next.id)) {
-      updateHost(next);
+    const saved = editing ? { ...next, configPinned: true } : next;
+    if (hosts.some((host) => host.id === saved.id)) {
+      updateHost(saved);
     } else {
-      createHost(next);
+      createHost(saved);
     }
     if (!editing) setHostDialog({});
     setHostDialogOpen(false);
     closeNewHost();
-    setActiveConnectionId(next.id);
+    setActiveConnectionId(saved.id);
     addLog({
       level: "info",
       source: "hosts",
-      host: next.name,
+      host: saved.name,
       message: editing ? "Host profile updated." : "Host profile created.",
     });
     toast({
       title: editing ? "Host updated" : "Host created",
-      description: next.name,
+      description: saved.name,
       tone: "success",
     });
   }

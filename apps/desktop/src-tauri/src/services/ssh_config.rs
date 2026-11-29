@@ -1,5 +1,5 @@
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     env, fs,
     io::Read,
     path::{Path, PathBuf},
@@ -83,7 +83,7 @@ struct Parser {
     visited: HashSet<PathBuf>,
     files: usize,
     hosts: Vec<RawHost>,
-    aliases: HashSet<String>,
+    aliases: HashMap<String, usize>,
     skipped_patterns: usize,
     global_user: Option<String>,
     global_port: Option<u16>,
@@ -107,7 +107,7 @@ impl Parser {
             visited: HashSet::new(),
             files: 0,
             hosts: Vec::new(),
-            aliases: HashSet::new(),
+            aliases: HashMap::new(),
             skipped_patterns: 0,
             global_user: None,
             global_port: None,
@@ -253,9 +253,27 @@ impl Parser {
         }
         for alias in block.aliases.drain(..) {
             let key = alias.to_ascii_lowercase();
-            if !self.aliases.insert(key) {
+            if let Some(index) = self.aliases.get(&key).copied() {
+                // OpenSSH merges every matching block and keeps the first
+                // value for each directive. A split alias block such as
+                // `Host mail drive` followed by `Host drive` must therefore
+                // gain the later HostName/User/IdentityFile values.
+                let existing = &mut self.hosts[index];
+                if existing.host_name.is_none() {
+                    existing.host_name = block.host_name.clone();
+                }
+                if existing.user.is_none() {
+                    existing.user = block.user.clone();
+                }
+                if existing.port.is_none() {
+                    existing.port = block.port;
+                }
+                if existing.identity_file.is_none() {
+                    existing.identity_file = block.identity_file.clone();
+                }
                 continue;
             }
+            self.aliases.insert(key, self.hosts.len());
             self.hosts.push(RawHost {
                 alias,
                 host_name: block.host_name.clone(),
@@ -410,6 +428,39 @@ Include config.d/*
         assert_eq!(result.hosts[2].alias, "staging");
         assert_eq!(result.hosts[2].user, "ops");
         assert_eq!(result.hosts[2].port, 2200);
+    }
+
+    #[test]
+    fn merges_split_alias_blocks() {
+        let dir = tempfile::tempdir().unwrap();
+        write_config(
+            dir.path(),
+            "\
+Host production-mail production-drive
+    ControlMaster auto
+
+Host production-mail
+    HostName 10.1.0.9
+    User ubuntu
+    IdentityFile ~/.ssh/unity-workspace-key
+
+Host production-drive
+    HostName 10.1.0.24
+    User ubuntu
+    IdentityFile ~/.ssh/unity-workspace-key
+    IdentitiesOnly yes
+",
+        );
+        let result = list_ssh_config_in(&dir.path().join(".ssh"), "alexkgm").unwrap();
+        assert_eq!(result.hosts.len(), 2);
+        let drive = &result.hosts[1];
+        assert_eq!(drive.alias, "production-drive");
+        assert_eq!(drive.host_name, "10.1.0.24");
+        assert_eq!(drive.user, "ubuntu");
+        assert_eq!(
+            drive.identity_file.as_deref(),
+            Some("~/.ssh/unity-workspace-key")
+        );
     }
 
     #[test]

@@ -19,6 +19,7 @@ async function hostState(page: Page) {
               user: string;
               port: number;
               identityFile?: string;
+              configPinned?: boolean;
               tags: string[];
             }>;
             folders: string[];
@@ -394,6 +395,81 @@ test.describe("hosts workspace", () => {
       port: 2222,
       identityFile: "~/.ssh/unity-workspace-key",
     });
+  });
+
+  test("keeps a manually edited config host after reload", async ({ page }) => {
+    await installTauriBridge(page, {
+      hosts: [
+        makeHost({
+          id: "pinned-config-host",
+          name: "production-drive",
+          host: "production-drive",
+          user: "alexkgm",
+          tags: ["imported", "ssh-config"],
+        }),
+      ],
+      sshConfig: {
+        path: "/Users/test/.ssh/config",
+        hosts: [
+          {
+            alias: "production-drive",
+            hostName: "10.1.0.24",
+            user: "ubuntu",
+            port: 22,
+            identityFile: "~/.ssh/unity-workspace-key",
+            source: "/Users/test/.ssh/config",
+          },
+        ],
+        skippedPatterns: 0,
+      },
+    });
+    await gotoHosts(page);
+    await waitForBridgeCommand(page, "ssh_config_list");
+    await expect
+      .poll(async () => {
+        const state = await hostState(page);
+        return state?.state.hosts.find(
+          (host) => host.name === "production-drive",
+        )?.user;
+      })
+      .toBe("ubuntu");
+
+    await page
+      .getByRole("button", { name: "Actions for production-drive" })
+      .click();
+    await page.getByRole("menuitem", { name: "Edit host" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("User")).toHaveValue("ubuntu");
+    await dialog.getByLabel("User").fill("deploy");
+    await dialog.getByLabel("Port").fill("2200");
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog).toBeHidden();
+
+    let state = await hostState(page);
+    let host = state?.state.hosts.find(
+      (item) => item.name === "production-drive",
+    );
+    expect(host?.user).toBe("deploy");
+    expect(host?.port).toBe(2200);
+    expect(host?.configPinned).toBe(true);
+
+    await page.reload();
+    await waitForBridgeCommand(page, "ssh_config_list");
+    await expect
+      .poll(async () => {
+        const next = await hostState(page);
+        const saved = next?.state.hosts.find(
+          (item) => item.name === "production-drive",
+        );
+        return `${saved?.user}|${saved?.port}`;
+      })
+      .toBe("deploy|2200");
+
+    state = await hostState(page);
+    host = state?.state.hosts.find(
+      (item) => item.name === "production-drive",
+    );
+    expect(host?.identityFile).toBe("~/.ssh/unity-workspace-key");
   });
 
   test("repairs an IP-only imported profile from its unique HostName", async ({
