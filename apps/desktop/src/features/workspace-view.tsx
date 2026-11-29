@@ -3,8 +3,8 @@
 import {
   Copy,
   FolderSync,
+  LogOut,
   ScrollText,
-  SplitSquareHorizontal,
   SquareTerminal,
 } from "@/components/ui/icons";
 import { useState } from "react";
@@ -21,6 +21,7 @@ import { Status, connectionTone } from "@/components/ui/status";
 
 import { copyText } from "@/lib/clipboard";
 import { useConnectionsStore } from "@/stores/use-connections-store";
+import { useWorkspaceFileStore } from "@/stores/use-workspace-file-store";
 import { useShellStore } from "@/stores/use-shell-store";
 import { toast } from "@/lib/toast";
 
@@ -33,9 +34,19 @@ export function WorkspaceView() {
   const connection = hosts.find((item) => item.id === activeConnectionId);
   const openSftp = useShellStore((state) => state.openSftp);
   const openTerminal = useShellStore((state) => state.openTerminal);
+  const disconnectRemote = useShellStore((state) => state.disconnectRemote);
+  const fileHostId = useWorkspaceFileStore((state) => state.hostId);
+  const filePath = useWorkspaceFileStore((state) => state.path);
+  const fileContent = useWorkspaceFileStore((state) => state.content);
+  const fileLoading = useWorkspaceFileStore((state) => state.loading);
+  const fileError = useWorkspaceFileStore((state) => state.error);
+  const openFile = useWorkspaceFileStore((state) => state.openFile);
+  const clearFile = useWorkspaceFileStore((state) => state.clear);
   const [bottomPanel, setBottomPanel] = useState<BottomPanel>("terminal");
-  const [split, setSplit] = useState(false);
-  const [selectedPath, setSelectedPath] = useState("src/app/page.tsx");
+  const selectedPath = fileHostId === activeConnectionId ? filePath : "";
+  const content = fileHostId === activeConnectionId ? fileContent : "";
+  const loading = fileHostId === activeConnectionId ? fileLoading : false;
+  const error = fileHostId === activeConnectionId ? fileError : "";
 
   if (section === "terminal") {
     return <TerminalPane className="h-full" minimal />;
@@ -90,15 +101,25 @@ export function WorkspaceView() {
               Logs
             </button>
           </div>
-          <Button
-            variant={split ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setSplit((value) => !value)}
-            aria-pressed={split}
-          >
-            <SplitSquareHorizontal className="h-4 w-4" />
-            {split ? "Unsplit" : "Split"}
-          </Button>
+          {connection && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                if (connection) {
+                  useConnectionsStore
+                    .getState()
+                    .updateHost({ ...connection, status: "offline" });
+                }
+                clearFile();
+                disconnectRemote();
+                toast({ title: "Disconnected", tone: "info" });
+              }}
+            >
+              <LogOut className="h-4 w-4" />
+              Disconnect
+            </Button>
+          )}
           <PopoverMenu label="More workspace actions" align="end">
             <PopoverMenuItem
               icon={Copy}
@@ -131,8 +152,21 @@ export function WorkspaceView() {
         <Panel defaultSize={22} minSize={16} maxSize={34} className="min-h-0">
           <div className="h-full border-r border-border">
             <FileTree
+              key={connection?.id ?? "none"}
               selectedPath={selectedPath}
-              onSelectFile={(path) => setSelectedPath(path)}
+              onSelectFile={(path) => {
+                if (connection) {
+                  void openFile(
+                    {
+                      host: connection.host,
+                      port: connection.port,
+                      user: connection.user,
+                    },
+                    connection.id,
+                    path,
+                  );
+                }
+              }}
             />
           </div>
         </Panel>
@@ -146,19 +180,12 @@ export function WorkspaceView() {
             className="h-full"
           >
             <Panel defaultSize={68} minSize={35} className="min-h-0">
-              {split ? (
-                <PanelGroup direction="horizontal" className="h-full">
-                  <Panel defaultSize={55} minSize={30} className="min-h-0">
-                    <CodePane path={selectedPath} />
-                  </Panel>
-                  <ResizeHandle />
-                  <Panel defaultSize={45} minSize={30} className="min-h-0">
-                    <CodePane path="src/lib/workspace.ts" highlightLine={12} />
-                  </Panel>
-                </PanelGroup>
-              ) : (
-                <CodePane path={selectedPath} />
-              )}
+              <CodePane
+                path={selectedPath}
+                content={content}
+                loading={loading}
+                error={error}
+              />
             </Panel>
             <ResizeHandle direction="vertical" />
             <Panel defaultSize={32} minSize={20} className="min-h-0">

@@ -194,14 +194,11 @@ const overflow = await page.evaluate(() => ({
 }));
 
 await page.getByRole("button", { name: "SFTP", exact: true }).click();
-await shot("02-sftp-select-host");
-await page.getByRole("button", { name: /prod-api-01/ }).first().click();
-await page.waitForTimeout(250);
-await page.screenshot({ path: `${outDir}/02a-connect-dialog.png`, fullPage: false });
-await page.getByRole("button", { name: "Connect SFTP", exact: true }).click();
-await page.waitForTimeout(1900);
-await shot("02b-sftp-connected");
-await page.getByRole("button", { name: "Project", exact: true }).click();
+await shot("02-sftp-desktop-only");
+await page.keyboard.press("Meta+k");
+await page.getByRole("combobox", { name: "Search commands" }).fill("project");
+await page.keyboard.press("Enter");
+await settle();
 await shot("02c-project-dark");
 
 await page.getByRole("button", { name: "New tab" }).click();

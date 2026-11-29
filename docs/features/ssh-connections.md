@@ -8,6 +8,8 @@ Securely connect to remote Linux servers and keep sessions healthy.
 - Multiple server connection profiles.
 - SSH host-key verification.
 - Connection status and automatic reconnection with backoff.
+- Connecting opens Project, Terminal, and SFTP workspace tabs in that order.
+- Disconnect closes all remote workspace tabs and returns to Hosts.
 - Connection timeout and session management.
 - Host profiles start empty; no seeded fixture hosts are loaded.
 - Profiles created in the app persist locally and are rehydrated on launch.

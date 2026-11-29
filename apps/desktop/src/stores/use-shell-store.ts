@@ -101,6 +101,8 @@ interface ShellState {
   openSftp: (hostId?: string) => void;
   openTerminal: () => void;
   closeTerminalTab: () => void;
+  disconnectRemote: () => void;
+  openRemoteFile: () => void;
   settingsSection: SettingsSection;
   setSettingsSection: (section: SettingsSection) => void;
   dockerTab: "containers" | "images" | "volumes" | "networks";
@@ -246,6 +248,8 @@ export const useShellStore = create<ShellState>((set, get) => ({
   connectTo: (id) => {
     set({
       activeConnectionId: id,
+      sftpHostId: id,
+      sftpTabOpen: true,
       projectTabOpen: true,
       section: "terminal",
       sidebarOpen: false,
@@ -287,6 +291,22 @@ export const useShellStore = create<ShellState>((set, get) => ({
       inspectorOpen: false,
     });
   },
+  disconnectRemote: () =>
+    set({
+      section: "connections",
+      projectTabOpen: false,
+      sftpTabOpen: false,
+      sftpHostId: null,
+      sidebarOpen: true,
+      inspectorOpen: false,
+    }),
+  openRemoteFile: () =>
+    set({
+      section: "explorer",
+      projectTabOpen: true,
+      sidebarOpen: false,
+      inspectorOpen: false,
+    }),
 
   settingsSection: "appearance",
   setSettingsSection: (section) => set({ settingsSection: section }),

@@ -97,6 +97,7 @@ export const useCapabilityStore = create<CapabilityState>((set, get) => ({
               ...current,
               os: result.system.name,
               distro: result.system.distro,
+              status: "online",
             });
           }
         }

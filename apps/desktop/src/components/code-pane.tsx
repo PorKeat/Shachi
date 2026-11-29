@@ -1,6 +1,12 @@
 "use client";
 
-import { Braces, Copy, MoreHorizontal, WrapText } from "@/components/ui/icons";
+import {
+  Braces,
+  Copy,
+  LoaderCircle,
+  MoreHorizontal,
+  WrapText,
+} from "@/components/ui/icons";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -10,7 +16,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { codeLines } from "@/lib/mock-data";
 import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -48,17 +53,39 @@ function highlight(value: string) {
   return line;
 }
 
+function languageFor(path: string) {
+  if (/\.(tsx?)$/.test(path)) return "TypeScript";
+  if (/\.(jsx?)$/.test(path)) return "JavaScript";
+  if (path.endsWith(".json")) return "JSON";
+  if (path.endsWith(".css")) return "CSS";
+  if (path.endsWith(".md")) return "Markdown";
+  if (path.endsWith(".py")) return "Python";
+  if (path.endsWith(".rs")) return "Rust";
+  if (path.endsWith(".sh")) return "Shell";
+  return "Text";
+}
+
 export function CodePane({
-  path = "src/app/page.tsx",
+  path = "",
+  content = "",
+  loading = false,
+  error = "",
+  language,
   className,
   highlightLine,
 }: {
   path?: string;
+  content?: string;
+  loading?: boolean;
+  error?: string;
+  language?: string;
   className?: string;
   highlightLine?: number;
 }) {
   const [wrap, setWrap] = useState(false);
   const openSftp = useShellStore((state) => state.openSftp);
+  const lines = content.split("\n");
+  const label = language ?? languageFor(path);
 
   return (
     <section className={cn("flex min-h-0 flex-col overflow-hidden bg-code", className)}>
@@ -75,13 +102,13 @@ export function CodePane({
           ))}
         </div>
         <Badge variant="outline" className="border-terminal-border bg-terminal-raised text-terminal-subtle">
-          TypeScript
+          {label}
         </Badge>
         <div className="flex-1" />
         <button
           type="button"
           onClick={() => {
-            void copyText(codeLines.join("\n")).then((copied) =>
+            void copyText(content).then((copied) =>
               toast({
                 title: copied ? "Code copied" : "Copy failed",
                 tone: copied ? "success" : "warning",
@@ -131,7 +158,7 @@ export function CodePane({
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
-                void copyText(codeLines.join("\n")).then((copied) =>
+                void copyText(content).then((copied) =>
                   toast({
                     title: copied ? "File copied" : "Copy failed",
                     description: path,
@@ -151,7 +178,31 @@ export function CodePane({
       </div>
 
       <div className="pd-scroll min-h-0 flex-1 py-2 font-mono text-[16px] leading-[1.7]">
-        {codeLines.map((line, index) => {
+        {loading ? (
+          <div className="flex h-full items-center justify-center gap-2 text-[16px] text-terminal-subtle">
+            <LoaderCircle className="h-4 w-4 animate-spin" />
+            Reading remote file…
+          </div>
+        ) : error ? (
+          <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+            <p className="max-w-[420px] text-[16px] leading-6 text-danger">
+              {error}
+            </p>
+          </div>
+        ) : !path ? (
+          <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+            <div className="pd-icon-tile flex h-12 w-12 items-center justify-center rounded-[14px] text-subtle">
+              <Braces className="h-5 w-5" />
+            </div>
+            <p className="mt-3 text-[16px] font-medium text-terminal-text">
+              Select a file
+            </p>
+            <p className="mt-1 text-[16px] text-terminal-subtle">
+              Choose a remote file from the tree to open it.
+            </p>
+          </div>
+        ) : (
+          lines.map((line, index) => {
           const lineNumber = index + 1;
           const highlighted = highlightLine === lineNumber;
           return (
@@ -174,7 +225,8 @@ export function CodePane({
               />
             </div>
           );
-        })}
+          })
+        )}
       </div>
 
       <div className="flex h-9 shrink-0 items-center justify-between border-t border-terminal-border bg-terminal-raised px-4 font-mono text-[16px] text-terminal-subtle">

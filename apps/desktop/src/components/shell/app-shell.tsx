@@ -50,8 +50,12 @@ function MainArea() {
         }
         className="flex h-full min-h-0 flex-col"
       >
-        {(section === "explorer" || section === "terminal") && <WorkspaceView />}
-        {section === "sftp" && <SftpView />}
+        {(section === "explorer" || section === "terminal") && (
+          <WorkspaceView key={activeConnectionId || "none"} />
+        )}
+        {section === "sftp" && (
+          <SftpView key={activeConnectionId || "none"} />
+        )}
         {section === "connections" && <ConnectionsView />}
         {section === "databases" && <DatabaseView />}
         {section === "docker" && <DockerView key={activeConnectionId} />}

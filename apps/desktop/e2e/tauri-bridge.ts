@@ -55,6 +55,19 @@ export interface E2ESshConfigHost {
   source: string;
 }
 
+export interface E2ERemoteFile {
+  name: string;
+  path: string;
+  kind: "file" | "folder";
+  size: string;
+  modified: string;
+}
+
+export interface E2ERemoteListing {
+  path: string;
+  files: E2ERemoteFile[];
+}
+
 export interface E2ECapability {
   docker: { available: boolean; version?: string };
   kubernetes: {
@@ -88,6 +101,12 @@ export interface E2EScenario {
     hosts: E2ESshConfigHost[];
     skippedPatterns: number;
   };
+  remoteFiles?: Record<string, E2ERemoteListing>;
+  localFiles?: E2ERemoteListing;
+  remoteFileContent?: Record<
+    string,
+    { path: string; content: string; truncated: boolean }
+  >;
   verification?: {
     ok: boolean;
     message?: string;
@@ -373,6 +392,36 @@ export async function installTauriBridge(
             config.knownHosts ?? {
               path: "~/.ssh/known_hosts",
               entries: [],
+              truncated: false,
+            }
+          );
+        }
+
+        if (command === "remote_files_list") {
+          const request = args.request as { path?: string };
+          return (
+            config.remoteFiles?.[request.path ?? ""] ?? {
+              path: request.path || "/home/test",
+              files: [],
+            }
+          );
+        }
+
+        if (command === "local_files_list") {
+          return (
+            config.localFiles ?? {
+              path: "/Users/test",
+              files: [],
+            }
+          );
+        }
+
+        if (command === "remote_file_read") {
+          const request = args.request as { path?: string };
+          return (
+            config.remoteFileContent?.[request.path ?? ""] ?? {
+              path: request.path || "",
+              content: "",
               truncated: false,
             }
           );

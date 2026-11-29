@@ -12,6 +12,14 @@ Work with remote files as if they were local.
 - Open remote folders as workspaces.
 - Chunked SFTP transfers over the shared SSH connection.
 
+## Current State
+
+- The SFTP tab lists the real local home directory and the real remote home directory.
+- The Project tab loads the remote home directory through OpenSSH SFTP, expands folders on demand, and opens text files read-only in the editor.
+- Writes, uploads, downloads, rename, delete, search, and file watching are not connected yet.
+- Listings are capped and file reads are limited to 1 MB.
+- Each file operation uses a bounded batch SFTP session; connection multiplexing is still planned.
+
 ## Rules
 
 - Validate paths in Rust; never pass raw user input to a shell.

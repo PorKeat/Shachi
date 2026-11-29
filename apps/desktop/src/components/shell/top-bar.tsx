@@ -143,6 +143,7 @@ export function TopBar() {
                   }
                   className={cn(
                     "group relative flex h-9 items-center rounded-[10px] transition-colors",
+                    tab.id === "explorer" ? "order-1" : "order-3",
                     active
                       ? "text-text"
                       : "bg-surface/60 text-muted hover:bg-surface hover:text-text",
@@ -209,7 +210,7 @@ export function TopBar() {
                     ? { duration: 0 }
                     : { duration: 0.18, ease: MOTION_EASE }
                 }
-                className="relative flex h-9 items-center rounded-[10px] text-text"
+                className="relative order-2 flex h-9 items-center rounded-[10px] text-text"
               >
                 <motion.span
                   layoutId="topbar-active-tab"
@@ -248,7 +249,7 @@ export function TopBar() {
                 ? { duration: 0 }
                 : { duration: 0.18, ease: MOTION_EASE }
             }
-            className="flex items-center"
+            className="order-4 flex items-center"
           >
             <div className="mx-1 h-6 w-px bg-border-strong" />
 
