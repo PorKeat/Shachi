@@ -84,6 +84,41 @@ export interface E2ECapability {
   };
 }
 
+export interface E2EMonitorDisk {
+  filesystem: string;
+  mount: string;
+  usedPercent: number;
+  usedBytes: number;
+  totalBytes: number;
+}
+
+export interface E2EMonitorProcess {
+  pid: number;
+  name: string;
+  user: string;
+  cpu: number;
+  memory: number;
+  state: string;
+}
+
+export interface E2EMonitorSnapshot {
+  cpuPercent: number;
+  cpuCores: number;
+  loadAverage: string;
+  memoryPercent: number;
+  memoryUsedBytes: number;
+  memoryTotalBytes: number;
+  diskPercent: number;
+  diskUsedBytes: number;
+  diskTotalBytes: number;
+  networkRxBytesPerSec: number;
+  networkTxBytesPerSec: number;
+  uptimeSeconds: number;
+  disks: E2EMonitorDisk[];
+  processes: E2EMonitorProcess[];
+  durationMs?: number;
+}
+
 export interface E2EScenario {
   native?: boolean;
   hosts?: E2EHost[];
@@ -91,6 +126,9 @@ export interface E2EScenario {
   snippets?: E2ESnippet[];
   capabilities?: Record<string, E2ECapability | { error: string }>;
   capabilityDelayMs?: number;
+  monitor?: E2EMonitorSnapshot;
+  monitorError?: string;
+  monitorDelayMs?: number;
   knownHosts?: {
     path: string;
     entries: E2EKnownHost[];
@@ -184,6 +222,64 @@ export async function installTauriBridge(
   scenario: E2EScenario = {},
 ) {
   await page.addInitScript((config: E2EScenario) => {
+    const DEFAULT_MONITOR: E2EMonitorSnapshot = {
+      cpuPercent: 12.4,
+      cpuCores: 4,
+      loadAverage: "0.42 / 0.36 / 0.31",
+      memoryPercent: 48.2,
+      memoryUsedBytes: 8 * 1024 ** 3,
+      memoryTotalBytes: 16 * 1024 ** 3,
+      diskPercent: 51.5,
+      diskUsedBytes: 48 * 1024 ** 3,
+      diskTotalBytes: 96 * 1024 ** 3,
+      networkRxBytesPerSec: 256 * 1024,
+      networkTxBytesPerSec: 96 * 1024,
+      uptimeSeconds: 12 * 86_400 + 4 * 3_600,
+      disks: [
+        {
+          filesystem: "/dev/sda1",
+          mount: "/",
+          usedPercent: 51.5,
+          usedBytes: 48 * 1024 ** 3,
+          totalBytes: 96 * 1024 ** 3,
+        },
+        {
+          filesystem: "/dev/sdb1",
+          mount: "/var/log",
+          usedPercent: 38,
+          usedBytes: 4 * 1024 ** 3,
+          totalBytes: 10 * 1024 ** 3,
+        },
+      ],
+      processes: [
+        {
+          pid: 1842,
+          name: "node",
+          user: "deploy",
+          cpu: 12.4,
+          memory: 8.2,
+          state: "running",
+        },
+        {
+          pid: 902,
+          name: "postgres",
+          user: "postgres",
+          cpu: 4.1,
+          memory: 18.2,
+          state: "sleeping",
+        },
+        {
+          pid: 1430,
+          name: "dockerd",
+          user: "root",
+          cpu: 1.4,
+          memory: 4.1,
+          state: "running",
+        },
+      ],
+      durationMs: 24,
+    };
+
     const testWindow = window as typeof window & {
       isTauri?: boolean;
       __TAURI_EVENT_PLUGIN_INTERNALS__?: unknown;
@@ -462,6 +558,14 @@ export async function installTauriBridge(
             throw new Error(capability.error);
           }
           return { ...capability, durationMs: 12 };
+        }
+
+        if (command === "ssh_monitor_snapshot") {
+          await sleep(config.monitorDelayMs ?? 30);
+          if (config.monitorError) {
+            throw new Error(config.monitorError);
+          }
+          return { ...DEFAULT_MONITOR, ...config.monitor, durationMs: 24 };
         }
 
         if (command === "ssh_session_open") {

@@ -1,5 +1,6 @@
 pub mod app;
 pub mod known_hosts;
+pub mod monitoring;
 pub mod remote_files;
 pub mod session;
 pub mod ssh;

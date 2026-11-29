@@ -3,6 +3,7 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "backend_info",
             "known_hosts_list",
+            "ssh_monitor_snapshot",
             "ssh_config_list",
             "remote_files_list",
             "remote_file_read",

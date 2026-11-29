@@ -119,33 +119,6 @@ spec:
               cpu: 250m
               memory: 256Mi`;
 
-export interface ProcessRow {
-  pid: number;
-  name: string;
-  user: string;
-  cpu: number;
-  memory: number;
-  state: string;
-}
-
-export const processes: ProcessRow[] = [
-  { pid: 1842, name: "node", user: "deploy", cpu: 18.2, memory: 12.4, state: "running" },
-  { pid: 902, name: "postgres", user: "postgres", cpu: 8.1, memory: 18.2, state: "sleeping" },
-  { pid: 1430, name: "dockerd", user: "root", cpu: 3.4, memory: 4.1, state: "running" },
-  { pid: 2201, name: "nginx", user: "www-data", cpu: 1.2, memory: 0.8, state: "running" },
-  { pid: 3390, name: "sshd", user: "root", cpu: 0.2, memory: 0.3, state: "sleeping" },
-];
-
-export const cpuSeries = [28, 32, 30, 36, 34, 41, 38, 44, 42, 48, 46, 43, 49, 52, 47, 44, 41, 45, 48, 42, 39, 43, 46, 42];
-export const memorySeries = [58, 59, 61, 60, 63, 64, 66, 65, 68, 67, 69, 70, 68, 71, 70, 69, 68, 70, 72, 71, 69, 68, 69, 68];
-export const networkSeries = [18, 24, 20, 32, 28, 36, 30, 42, 38, 48, 44, 52, 46, 40, 36, 42, 50, 46, 38, 34, 40, 44, 38, 42];
-
-export const diskUsage = [
-  { mount: "/", used: 54, size: "80 GB" },
-  { mount: "/var/lib/docker", used: 71, size: "120 GB" },
-  { mount: "/var/log", used: 38, size: "20 GB" },
-];
-
 export interface ActivityItem {
   id: string;
   title: string;

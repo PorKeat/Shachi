@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ssh-monitor-snapshot"
+description = "Enables the ssh_monitor_snapshot command without any pre-configured scope."
+commands.allow = ["ssh_monitor_snapshot"]
+
+[[permission]]
+identifier = "deny-ssh-monitor-snapshot"
+description = "Denies the ssh_monitor_snapshot command without any pre-configured scope."
+commands.deny = ["ssh_monitor_snapshot"]
