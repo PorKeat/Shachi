@@ -28,12 +28,9 @@ import { useConnectedHost } from "@/hooks/use-connected-host";
 import { copyText } from "@/lib/clipboard";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import {
-  scanDatabases,
-  type DatabaseScanResult,
-  type DetectedDatabase,
-} from "@/services/databases";
+import type { DetectedDatabase } from "@/services/databases";
 import { isNativeBackend } from "@/services/native-backend";
+import { useDatabaseStore } from "@/stores/use-database-store";
 import { useShellStore } from "@/stores/use-shell-store";
 
 function DetailRow({
@@ -274,37 +271,19 @@ export function DatabaseView() {
   const connectedHost = useConnectedHost();
   const native = isNativeBackend();
   const openHostTab = useShellStore((state) => state.openHostTab);
-  const [result, setResult] = useState<DatabaseScanResult | null>(null);
-  const [error, setError] = useState("");
-  const [refreshNonce, setRefreshNonce] = useState(0);
+  const scan = useDatabaseStore((state) => state.scan);
+  const scanState = useDatabaseStore((state) =>
+    connectedHost ? state.scans[connectedHost.id] : undefined,
+  );
   const [selected, setSelected] = useState<DetectedDatabase | null>(null);
-  const host = connectedHost?.host;
-  const port = connectedHost?.port;
-  const user = connectedHost?.user;
+  const result = scanState?.result;
+  const error = scanState?.error ?? "";
+  const scanning = scanState?.status === "scanning";
 
   useEffect(() => {
-    const targetHost = host;
-    const targetPort = port;
-    const targetUser = user;
-    if (!native || !targetHost || !targetPort || !targetUser) return;
-    const target = { host: targetHost, port: targetPort, user: targetUser };
-    let cancelled = false;
-
-    scanDatabases(target)
-      .then((next) => {
-        if (cancelled) return;
-        setResult(next);
-        setError("");
-      })
-      .catch((caught: unknown) => {
-        if (cancelled) return;
-        setError(caught instanceof Error ? caught.message : String(caught));
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [host, native, port, refreshNonce, user]);
+    if (!native || !connectedHost) return;
+    scan(connectedHost);
+  }, [connectedHost, native, scan]);
 
   if (!connectedHost) {
     return (
@@ -341,21 +320,22 @@ export function DatabaseView() {
       context={<HostScope host={connectedHost} />}
       description={
         result
-          ? `${result.databases.length} detected · ${result.databases.filter((database) => database.status === "running").length} running`
-          : "Detect database servers on this host."
+          ? `${result.databases.length} detected · ${result.databases.filter((database) => database.status === "running").length} running${scanning ? " · refreshing" : ""}`
+          : scanning
+            ? "Scanning host for databases."
+            : "Detect database servers on this host."
       }
       actions={
         <Button
           variant="secondary"
           size="sm"
-          disabled={!result && !error}
+          disabled={scanning}
           onClick={() => {
-            setError("");
-            setRefreshNonce((value) => value + 1);
+            if (connectedHost) scan(connectedHost, true);
           }}
         >
-          <RefreshCw className="h-4 w-4" />
-          Refresh
+          <RefreshCw className={cn("h-4 w-4", scanning && "animate-spin")} />
+          {scanning && !result ? "Scanning…" : "Refresh"}
         </Button>
       }
     />
@@ -376,8 +356,7 @@ export function DatabaseView() {
                 variant="primary"
                 size="sm"
                 onClick={() => {
-                  setError("");
-                  setRefreshNonce((value) => value + 1);
+                  if (connectedHost) scan(connectedHost, true);
                 }}
               >
                 Try again
@@ -423,7 +402,9 @@ export function DatabaseView() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setRefreshNonce((value) => value + 1)}
+                onClick={() => {
+                  if (connectedHost) scan(connectedHost, true);
+                }}
               >
                 <RefreshCw className="h-4 w-4" />
                 Scan again

@@ -30,6 +30,7 @@ import { MOTION_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { useConnectionsStore } from "@/stores/use-connections-store";
+import { useDatabaseStore } from "@/stores/use-database-store";
 import { useLogsStore } from "@/stores/use-logs-store";
 import { useSnippetsStore } from "@/stores/use-snippets-store";
 import { useCapabilityStore } from "@/stores/use-capability-store";
@@ -138,6 +139,7 @@ export function AppShell() {
     (state) => state.probes[probeHostId]?.kubernetes,
   );
   const detectCapabilities = useCapabilityStore((state) => state.detect);
+  const scanHostDatabases = useDatabaseStore((state) => state.scan);
   const inspectorOpen = useShellStore((state) => state.inspectorOpen);
   const sidebarOpen = useShellStore((state) => state.sidebarOpen);
   const toggleCommand = useShellStore((state) => state.toggleCommand);
@@ -200,6 +202,11 @@ export function AppShell() {
   useEffect(() => {
     if (activeHost) detectCapabilities(activeHost);
   }, [activeHost, detectCapabilities]);
+
+  useEffect(() => {
+    if (!connectedHost || !isNativeBackend()) return;
+    scanHostDatabases(connectedHost);
+  }, [connectedHost, scanHostDatabases]);
 
   useEffect(() => {
     if (connectedHost) return;

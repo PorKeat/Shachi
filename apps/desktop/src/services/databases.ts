@@ -26,6 +26,6 @@ export async function scanDatabases(
   target: RemoteTarget,
 ): Promise<DatabaseScanResult> {
   return invoke<DatabaseScanResult>("ssh_database_scan", {
-    request: { ...target, timeoutSecs: 10 },
+    request: { ...target, timeoutSecs: 6 },
   });
 }
