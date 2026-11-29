@@ -8,14 +8,25 @@ export interface SshKeyCredential {
   id: string;
   name: string;
   path: string;
+  keyType?: string;
   createdAt: string;
 }
 
 interface KeyState {
   keys: SshKeyCredential[];
-  addKey: (name: string, path: string) => SshKeyCredential;
+  addKey: (
+    name: string,
+    path: string,
+    keyType?: string,
+  ) => SshKeyCredential;
   ensureKey: (path: string, name?: string) => SshKeyCredential;
-  removeKey: (id: string) => void;
+  updateKey: (
+    id: string,
+    name: string,
+    path: string,
+    keyType?: string,
+  ) => SshKeyCredential | undefined;
+  removeKey: (id: string) => SshKeyCredential | undefined;
 }
 
 function newKeyId() {
@@ -28,7 +39,7 @@ export const useKeyStore = create<KeyState>()(
   persist(
     (set, get) => ({
       keys: [],
-      addKey: (name, path) => {
+      addKey: (name, path, keyType) => {
         const cleanPath = path.trim();
         const existing = get().keys.find((key) => key.path === cleanPath);
         if (existing) return existing;
@@ -36,6 +47,7 @@ export const useKeyStore = create<KeyState>()(
           id: newKeyId(),
           name: name.trim() || keyNameFromPath(cleanPath),
           path: cleanPath,
+          keyType: keyType?.trim() || undefined,
           createdAt: new Date().toISOString(),
         };
         set((state) => ({ keys: [key, ...state.keys] }));
@@ -47,10 +59,31 @@ export const useKeyStore = create<KeyState>()(
         if (existing) return existing;
         return get().addKey(name || keyNameFromPath(cleanPath), cleanPath);
       },
-      removeKey: (id) =>
+      updateKey: (id, name, path, keyType) => {
+        const cleanPath = path.trim();
+        let updated: SshKeyCredential | undefined;
         set((state) => ({
-          keys: state.keys.filter((key) => key.id !== id),
-        })),
+          keys: state.keys.map((key) => {
+            if (key.id !== id) return key;
+            updated = {
+              ...key,
+              name: name.trim() || keyNameFromPath(cleanPath),
+              path: cleanPath,
+              keyType: keyType?.trim() || key.keyType,
+            };
+            return updated;
+          }),
+        }));
+        return updated;
+      },
+      removeKey: (id) => {
+        const key = get().keys.find((item) => item.id === id);
+        if (!key) return undefined;
+        set((state) => ({
+          keys: state.keys.filter((item) => item.id !== id),
+        }));
+        return key;
+      },
     }),
     {
       name: "shachi-ssh-keys",

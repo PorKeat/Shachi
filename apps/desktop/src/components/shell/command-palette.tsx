@@ -10,6 +10,7 @@ import {
   FolderOpen,
   Fingerprint,
   FolderSync,
+  KeyRound,
   Moon,
   PanelRight,
   Plus,
@@ -78,6 +79,7 @@ function CommandPalettePanel({ onClose }: { onClose: () => void }) {
       icon: PaletteCommand["icon"];
     }> = [
       { id: "connections", label: "Hosts", icon: Server },
+      { id: "keys", label: "SSH keys", icon: KeyRound },
       { id: "explorer", label: "Project", icon: FolderOpen },
       { id: "sftp", label: "SFTP", icon: FolderSync },
       { id: "terminal", label: "Terminal", icon: SquareTerminal },

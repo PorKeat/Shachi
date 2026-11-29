@@ -2,6 +2,7 @@
 
 import {
   Fingerprint,
+  KeyRound,
   LoaderCircle,
   LogOut,
   ScrollText,
@@ -21,6 +22,7 @@ import { MOTION_SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useCapabilityStore } from "@/stores/use-capability-store";
 import { useConnectionsStore } from "@/stores/use-connections-store";
+import { useKeyStore } from "@/stores/use-key-store";
 import { useShellStore, type Section } from "@/stores/use-shell-store";
 
 interface SidebarNavItem {
@@ -32,6 +34,7 @@ interface SidebarNavItem {
 
 const workspaceNav: SidebarNavItem[] = [
   { id: "connections", label: "Hosts", icon: Server },
+  { id: "keys", label: "SSH keys", icon: KeyRound },
   { id: "known-hosts", label: "Known hosts", icon: Fingerprint },
   { id: "logs", label: "Logs", icon: ScrollText },
 ];
@@ -41,6 +44,7 @@ export function AppSidebar() {
   const section = useShellStore((state) => state.section);
   const setSection = useShellStore((state) => state.setSection);
   const hosts = useConnectionsStore((state) => state.hosts);
+  const keys = useKeyStore((state) => state.keys);
   const connectedHost = useConnectedHost();
   const disconnectHost = useDisconnectHost();
   const connectedHostId = connectedHost?.id ?? "";
@@ -140,6 +144,11 @@ export function AppSidebar() {
         {item.id === "connections" && hosts.length > 0 && (
           <span className="relative z-10 font-mono text-[16px] text-subtle">
             {hosts.length}
+          </span>
+        )}
+        {item.id === "keys" && keys.length > 0 && (
+          <span className="relative z-10 font-mono text-[16px] text-subtle">
+            {keys.length}
           </span>
         )}
         {item.checking && (

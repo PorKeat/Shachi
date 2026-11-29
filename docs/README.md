@@ -35,6 +35,7 @@ A unified desktop platform for remote development, database management, and infr
 | 8  | [Port Forwarding](features/port-forwarding.md)       | Local↔remote tunnels and conflict detection        |
 | 9  | [Known Hosts](features/known-hosts.md)               | Read trusted OpenSSH host keys and fingerprints    |
 | 10 | [Activity Logs](features/logs.md)                    | Searchable local SSH and host activity             |
+| 11 | [SSH Keys](features/ssh-keys.md)                     | Reusable key paths shared across hosts             |
 
 ## Quick Start
 

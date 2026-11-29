@@ -10,6 +10,7 @@ interface ConnectionsState {
   sessionCounts: Record<string, number>;
   createHost: (host: Connection) => void;
   updateHost: (host: Connection) => void;
+  replaceIdentityFile: (previous: string, next: string | null) => void;
   addHosts: (hosts: Connection[]) => void;
   moveHost: (id: string, folder: string) => void;
   createFolder: (name: string) => void;
@@ -52,6 +53,19 @@ export const useConnectionsStore = create<ConnectionsState>()(
           folders: state.folders.includes(host.group)
             ? state.folders
             : [...state.folders, host.group],
+        })),
+      replaceIdentityFile: (previous, next) =>
+        set((state) => ({
+          hosts: state.hosts.map((host) => {
+            if (host.identityFile !== previous) return host;
+            const updated = { ...host, configPinned: true };
+            if (next) {
+              updated.identityFile = next;
+            } else {
+              delete updated.identityFile;
+            }
+            return updated;
+          }),
         })),
       addHosts: (hosts) =>
         set((state) => ({

@@ -14,6 +14,7 @@ pub fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builde
             commands::known_hosts::known_hosts_list,
             commands::monitoring::ssh_monitor_snapshot,
             commands::ssh_config::ssh_config_list,
+            commands::ssh_keys::ssh_keys_discover,
             commands::remote_files::remote_files_list,
             commands::remote_files::remote_file_read,
             commands::remote_files::local_files_list,

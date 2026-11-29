@@ -20,6 +20,8 @@ Coverage:
 - SSH config alias/user/port/key repair for passwordless auth, including split alias blocks
 - Manual host edits pinned against later config sync
 - Reusable SSH key credentials, host selection, persistence, and identity-file forwarding
+- SSH keys page add/edit/delete, host usage counts, and key-path propagation to hosts
+- Private-key discovery from `~/.ssh` and bulk import
 - Offline hosts, verification success/failure, unsupported protocols
 - Terminal output, input, resize, split panes, maximize, copy, clear, reconnect
 - Password-gated terminal authentication and host-key confirmation before the terminal

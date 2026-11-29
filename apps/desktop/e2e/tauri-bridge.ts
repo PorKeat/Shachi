@@ -56,6 +56,12 @@ export interface E2ESshConfigHost {
   source: string;
 }
 
+export interface E2EDiscoveredSshKey {
+  name: string;
+  path: string;
+  keyType: string;
+}
+
 export interface E2ERemoteFile {
   name: string;
   path: string;
@@ -158,6 +164,10 @@ export interface E2EScenario {
     path: string;
     hosts: E2ESshConfigHost[];
     skippedPatterns: number;
+  };
+  sshKeys?: {
+    directory: string;
+    keys: E2EDiscoveredSshKey[];
   };
   remoteFiles?: Record<string, E2ERemoteListing>;
   localFiles?: E2ERemoteListing;
@@ -554,6 +564,15 @@ export async function installTauriBridge(
               path: "/Users/test/.ssh/config",
               hosts: [],
               skippedPatterns: 0,
+            }
+          );
+        }
+
+        if (command === "ssh_keys_discover") {
+          return (
+            config.sshKeys ?? {
+              directory: "~/.ssh",
+              keys: [],
             }
           );
         }

@@ -18,6 +18,7 @@ import { DatabaseView } from "@/features/database-view";
 import { DockerView } from "@/features/docker-view";
 import { KubernetesView } from "@/features/kubernetes-view";
 import { KnownHostsView } from "@/features/known-hosts-view";
+import { SshKeysView } from "@/features/ssh-keys-view";
 import { LogsView } from "@/features/logs-view";
 import { MonitoringView } from "@/features/monitoring-view";
 import { PortsView } from "@/features/ports-view";
@@ -115,6 +116,7 @@ function MainArea() {
           {section === "connections" && <ConnectionsView />}
           {section === "logs" && <LogsView />}
           {section === "known-hosts" && <KnownHostsView />}
+          {section === "keys" && <SshKeysView />}
           {section === "settings" && <SettingsView />}
         </motion.div>
       )}
@@ -327,6 +329,7 @@ export function AppShell() {
     section !== "settings" &&
     section !== "logs" &&
     section !== "known-hosts" &&
+    section !== "keys" &&
     section !== "databases";
   const panelTransition = reduceMotion
     ? { duration: 0 }

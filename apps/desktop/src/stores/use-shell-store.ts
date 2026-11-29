@@ -18,6 +18,7 @@ export type Section =
   | "kubernetes"
   | "monitoring"
   | "ports"
+  | "keys"
   | "logs"
   | "known-hosts"
   | "settings";

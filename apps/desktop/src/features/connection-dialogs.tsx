@@ -10,6 +10,16 @@ import {
   Server,
   Trash2,
 } from "@/components/ui/icons";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -39,7 +49,11 @@ import {
 } from "@/lib/connections";
 import { cn } from "@/lib/utils";
 import { keyNameFromPath, validateKeyPath } from "@/lib/ssh-key";
-import { useKeyStore } from "@/stores/use-key-store";
+import { useConnectionsStore } from "@/stores/use-connections-store";
+import {
+  useKeyStore,
+  type SshKeyCredential,
+} from "@/stores/use-key-store";
 import { isNativeBackend } from "@/services/native-backend";
 import {
   listSshConfig,
@@ -72,15 +86,29 @@ function ManageKeysDialog({
   const keys = useKeyStore((state) => state.keys);
   const addKey = useKeyStore((state) => state.addKey);
   const removeKey = useKeyStore((state) => state.removeKey);
+  const replaceIdentityFile = useConnectionsStore(
+    (state) => state.replaceIdentityFile,
+  );
+  const hosts = useConnectionsStore((state) => state.hosts);
   const [name, setName] = useState("");
   const [path, setPath] = useState("");
   const [error, setError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<SshKeyCredential | null>(
+    null,
+  );
+  const deleteHosts = deleteTarget
+    ? hosts.filter((host) => host.identityFile === deleteTarget.path)
+    : [];
 
   function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const pathError = validateKeyPath(path);
     if (pathError) {
       setError(pathError);
+      return;
+    }
+    if (keys.some((key) => key.path === path.trim())) {
+      setError("A key with this path already exists.");
       return;
     }
     const key = addKey(name || keyNameFromPath(path), path);
@@ -170,10 +198,7 @@ function ManageKeysDialog({
                     size="icon"
                     aria-label={`Remove ${key.name}`}
                     title={`Remove ${key.name}`}
-                    onClick={() => {
-                      removeKey(key.id);
-                      onRemoved(key.path);
-                    }}
+                    onClick={() => setDeleteTarget(key)}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -189,6 +214,46 @@ function ManageKeysDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+      <AlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+      >
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete SSH key</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget?.name} · {deleteTarget?.path}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteHosts.length > 0 ? (
+            <div className="rounded-[8px] border border-warning/20 bg-warning/10 p-3 text-[16px] leading-6 text-warning">
+              Used by {deleteHosts.length}{" "}
+              {deleteHosts.length === 1 ? "host" : "hosts"}. They will fall
+              back to the SSH agent.
+            </div>
+          ) : (
+            <p className="text-[16px] leading-6 text-muted">
+              The key file stays on disk. This only removes the saved path.
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="danger"
+              onClick={() => {
+                if (!deleteTarget) return;
+                replaceIdentityFile(deleteTarget.path, null);
+                removeKey(deleteTarget.id);
+                onRemoved(deleteTarget.path);
+                setDeleteTarget(null);
+              }}
+            >
+              <Trash2 className="h-4 w-4" />
+              Delete key
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

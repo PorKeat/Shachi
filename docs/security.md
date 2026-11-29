@@ -11,6 +11,7 @@ Security is implemented from the beginning, not added later. The rules below app
 - Prefer SSH agent integration and keep private keys in secure storage.
 - Never store plaintext credentials.
 - SSH key credentials store only the key path and display name. Private key contents are never copied into the app database or local storage.
+- Key discovery reads only the first 2 KB of files in `~/.ssh` to identify private-key headers and returns names, paths, and types, never key material.
 - Enforce connection, authentication, and command timeouts.
 - Limit reconnect attempts and apply backoff.
 - Reuse one SSH TCP connection per host and multiplex channels over it.

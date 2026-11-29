@@ -5,3 +5,4 @@ pub mod remote_files;
 pub mod session;
 pub mod ssh;
 pub mod ssh_config;
+pub mod ssh_keys;
