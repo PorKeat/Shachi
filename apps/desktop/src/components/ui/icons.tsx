@@ -52,6 +52,7 @@ export {
   FolderOpen,
   FolderPlus,
   FolderNotchOpenIcon as FolderSync,
+  FunnelSimple as Funnel,
   Globe,
   HardDrive,
   Info,

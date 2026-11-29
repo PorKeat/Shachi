@@ -346,18 +346,52 @@ fn modified_label(metadata: &std::fs::Metadata) -> String {
     metadata
         .modified()
         .ok()
-        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|duration| {
-            let seconds = duration.as_secs() as i64;
-            let days = seconds / 86_400;
-            format!("{days} days ago")
+        .map(|time| match time.duration_since(std::time::UNIX_EPOCH) {
+            Ok(duration) => format_modified(duration.as_secs() as i64),
+            Err(error) => format_modified(-(error.duration().as_secs() as i64)),
         })
         .unwrap_or_else(|| "—".to_string())
+}
+
+fn format_modified(seconds: i64) -> String {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let days = seconds.div_euclid(86_400);
+    let (year, month, day) = civil_from_days(days);
+    format!("{} {} {year}", MONTHS[(month - 1) as usize], day)
+}
+
+/// Converts days since the Unix epoch to a civil UTC date.
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let day_of_era = z - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year = year_of_era + era * 400;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_prime = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
+    let month = if month_prime < 10 {
+        month_prime + 3
+    } else {
+        month_prime - 9
+    };
+    let year = if month <= 2 { year + 1 } else { year };
+    (year, month as u32, day as u32)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn formats_modified_dates() {
+        assert_eq!(format_modified(0), "Jan 1 1970");
+        assert_eq!(format_modified(1_700_000_000), "Nov 14 2023");
+        assert_eq!(format_modified(1_796_000_000), "Nov 30 2026");
+    }
 
     #[test]
     fn parses_sftp_long_listing() {

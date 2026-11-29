@@ -103,7 +103,7 @@ test.describe("remote files and workspace tabs", () => {
     await expect(page.getByText("remote README")).toBeVisible();
     await expect(page.getByText("second line")).toBeVisible();
 
-    await page.getByRole("button", { name: "src", exact: true }).click();
+    await page.getByText("src", { exact: true }).click();
     await expect(page.getByText("main.ts", { exact: true })).toBeVisible();
     await page.getByText("main.ts", { exact: true }).click();
     await expect(page.getByText("export const remote = true;")).toBeVisible();
@@ -124,6 +124,159 @@ test.describe("remote files and workspace tabs", () => {
     ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Port forwarding", exact: true }),
+    ).toHaveCount(0);
+  });
+});
+
+test.describe("SFTP file browser filters", () => {
+  test("hides dotfiles by default and filters by search, type, and hidden state", async ({
+    page,
+  }) => {
+    await installTauriBridge(page, {
+      hosts: [HOST],
+      localFiles: {
+        path: "/Users/test",
+        files: [
+          {
+            name: ".ssh",
+            path: "/Users/test/.ssh",
+            kind: "folder",
+            size: "—",
+            modified: "Nov 3 2026",
+          },
+          {
+            name: "src",
+            path: "/Users/test/src",
+            kind: "folder",
+            size: "—",
+            modified: "Nov 20 2026",
+          },
+          {
+            name: ".env",
+            path: "/Users/test/.env",
+            kind: "file",
+            size: "12 B",
+            modified: "Nov 27 2026",
+          },
+          {
+            name: "README.md",
+            path: "/Users/test/README.md",
+            kind: "file",
+            size: "42 B",
+            modified: "Nov 29 2026",
+          },
+        ],
+      },
+      remoteFiles: {
+        "": {
+          path: ROOT,
+          files: [
+            {
+              name: ".config",
+              path: `${ROOT}/.config`,
+              kind: "folder",
+              size: "—",
+              modified: "Nov 15 2026",
+            },
+            {
+              name: "src",
+              path: `${ROOT}/src`,
+              kind: "folder",
+              size: "—",
+              modified: "Nov 20 2026",
+            },
+            {
+              name: ".env",
+              path: `${ROOT}/.env`,
+              kind: "file",
+              size: "18 B",
+              modified: "Nov 27 2026",
+            },
+            {
+              name: "server.log",
+              path: `${ROOT}/server.log`,
+              kind: "file",
+              size: "1.2 KB",
+              modified: "Nov 29 2026",
+            },
+          ],
+        },
+      },
+    });
+    await gotoHosts(page);
+    await page
+      .getByRole("button", { name: "Connect to remote-files-host" })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Open terminal" })
+      .click();
+    await expect(page.locator(".xterm")).toBeVisible();
+    await page
+      .getByRole("group", { name: "Open host tabs" })
+      .getByRole("button", { name: "SFTP", exact: true })
+      .click();
+
+    const localPane = page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "Local", exact: true }) });
+    const remotePane = page.locator("section").filter({
+      has: page.getByRole("heading", { name: "remote-files-host", exact: true }),
+    });
+
+    await expect(
+      localPane.getByRole("button", { name: /^src / }),
+    ).toBeVisible();
+    await expect(localPane.getByText(".ssh", { exact: true })).toHaveCount(0);
+    await expect(localPane.getByText(".env", { exact: true })).toHaveCount(0);
+    await expect(localPane.getByText("Kind", { exact: true })).toHaveCount(0);
+
+    await localPane.getByLabel("Search local files").fill("read");
+    await expect(
+      localPane.getByRole("button", { name: /^README\.md / }),
+    ).toBeVisible();
+    await expect(
+      localPane.getByRole("button", { name: /^src / }),
+    ).toHaveCount(0);
+    await localPane.getByRole("button", { name: "Clear local search" }).click();
+    await expect(
+      localPane.getByRole("button", { name: /^src / }),
+    ).toBeVisible();
+
+    await localPane.getByRole("button", { name: "Filter local files" }).click();
+    await page.getByRole("menuitemradio", { name: "Folders" }).click();
+    await expect(
+      localPane.getByRole("button", { name: /^src / }),
+    ).toBeVisible();
+    await expect(
+      localPane.getByRole("button", { name: /^README\.md / }),
+    ).toHaveCount(0);
+
+    await localPane.getByRole("button", { name: "Filter local files" }).click();
+    await page.getByRole("menuitemradio", { name: "Files" }).click();
+    await expect(
+      localPane.getByRole("button", { name: /^README\.md / }),
+    ).toBeVisible();
+    await expect(
+      localPane.getByRole("button", { name: /^src / }),
+    ).toHaveCount(0);
+
+    await localPane.getByRole("button", { name: "Filter local files" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Hidden files" }).click();
+    await expect(localPane.getByText(".env", { exact: true })).toBeVisible();
+    await expect(localPane.getByText(".ssh", { exact: true })).toHaveCount(0);
+
+    await localPane.getByRole("button", { name: "Filter local files" }).click();
+    await page.getByRole("menuitemradio", { name: "All items" }).click();
+    await expect(localPane.getByText(".ssh", { exact: true })).toBeVisible();
+
+    await expect(remotePane.getByText(".config", { exact: true })).toHaveCount(0);
+    await remotePane.getByLabel("Search remote files").fill("server");
+    await expect(
+      remotePane.getByRole("button", { name: /^server\.log / }),
+    ).toBeVisible();
+    await expect(
+      remotePane.getByRole("button", { name: /^src / }),
     ).toHaveCount(0);
   });
 });

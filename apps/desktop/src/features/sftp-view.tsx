@@ -5,12 +5,14 @@ import {
   Folder,
   FolderOpen,
   FolderSync,
+  Funnel,
   HardDrive,
   LogOut,
   Monitor,
   RefreshCw,
   Search,
   Server,
+  X,
 } from "@/components/ui/icons";
 import { useEffect, useMemo, useState } from "react";
 import { Panel, PanelGroup } from "react-resizable-panels";
@@ -18,6 +20,16 @@ import { ConnectDialog } from "@/components/connect-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { OsIcon } from "@/components/ui/os-icon";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { SkeletonRows, Spinner } from "@/components/ui/loading";
 import { ResizeHandle } from "@/components/ui/resize-handle";
@@ -34,6 +46,29 @@ import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useWorkspaceFileStore } from "@/stores/use-workspace-file-store";
 import { useShellStore } from "@/stores/use-shell-store";
 import { toast } from "@/lib/toast";
+
+type FileFilter = "all" | "folders" | "files";
+
+const FILE_FILTER_LABELS: Record<FileFilter, string> = {
+  all: "All",
+  folders: "Folders",
+  files: "Files",
+};
+
+function filterFiles(
+  files: RemoteFileEntry[],
+  query: string,
+  filter: FileFilter,
+  showHidden: boolean,
+) {
+  const term = query.trim().toLowerCase();
+  return files.filter((file) => {
+    if (!showHidden && file.name.startsWith(".")) return false;
+    if (filter === "folders" && file.kind !== "folder") return false;
+    if (filter === "files" && file.kind !== "file") return false;
+    return !term || file.name.toLowerCase().includes(term);
+  });
+}
 
 function FileTypeIcon({ file }: { file: RemoteFileEntry }) {
   if (file.kind === "folder") {
@@ -68,9 +103,6 @@ function FileRow({
       <span className="w-[80px] shrink-0 text-right font-mono text-[16px] text-subtle">
         {file.size}
       </span>
-      <span className="hidden w-[80px] shrink-0 text-[16px] capitalize text-subtle xl:block">
-        {file.kind}
-      </span>
       <span className="flex w-9 shrink-0 justify-end">
         {file.kind === "folder" && (
           <ChevronRight className="h-4 w-4 text-subtle" />
@@ -86,8 +118,111 @@ function FileTableHeader() {
       <span className="min-w-0 flex-1">Name</span>
       <span className="hidden w-[150px] shrink-0 xl:block">Date modified</span>
       <span className="w-[80px] shrink-0 text-right">Size</span>
-      <span className="hidden w-[80px] shrink-0 xl:block">Kind</span>
       <span className="w-9 shrink-0" />
+    </div>
+  );
+}
+
+function FileToolbar({
+  scope,
+  query,
+  filter,
+  showHidden,
+  onQueryChange,
+  onFilterChange,
+  onShowHiddenChange,
+}: {
+  scope: "local" | "remote";
+  query: string;
+  filter: FileFilter;
+  showHidden: boolean;
+  onQueryChange: (value: string) => void;
+  onFilterChange: (value: FileFilter) => void;
+  onShowHiddenChange: (value: boolean) => void;
+}) {
+  const label = `${FILE_FILTER_LABELS[filter]}${showHidden ? " + hidden" : ""}`;
+
+  return (
+    <div className="flex h-12 shrink-0 items-center gap-2 px-4">
+      <div className="relative min-w-0 flex-1">
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-subtle" />
+        <Input
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+          placeholder="Search files…"
+          aria-label={`Search ${scope} files`}
+          className="h-9 pr-8 pl-8"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => onQueryChange("")}
+            aria-label={`Clear ${scope} search`}
+            className="absolute top-1/2 right-1.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[5px] text-subtle transition-colors hover:bg-surface-hover hover:text-text"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="shrink-0"
+            aria-label={`Filter ${scope} files`}
+          >
+            <Funnel className="h-4 w-4" />
+            {label}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-[200px]">
+          <DropdownMenuLabel>Show</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={filter}
+            aria-label="Show"
+            onValueChange={(value) => onFilterChange(value as FileFilter)}
+          >
+            <DropdownMenuRadioItem value="all">All items</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="folders">Folders</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="files">Files</DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuCheckboxItem
+            checked={showHidden}
+            onCheckedChange={(checked) => onShowHiddenChange(checked === true)}
+          >
+            Hidden files
+          </DropdownMenuCheckboxItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+function NoMatches({
+  showHidden,
+  onShowHidden,
+  onReset,
+}: {
+  showHidden: boolean;
+  onShowHidden: () => void;
+  onReset: () => void;
+}) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-[16px] text-subtle">
+      <Search className="h-6 w-6" />
+      <span>No files match</span>
+      <div className="mt-1 flex items-center gap-2">
+        {!showHidden && (
+          <Button variant="secondary" size="sm" onClick={onShowHidden}>
+            Show hidden
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" onClick={onReset}>
+          Reset filters
+        </Button>
+      </div>
     </div>
   );
 }
@@ -177,11 +312,17 @@ export function SftpView() {
   const [connectTarget, setConnectTarget] = useState<Connection | null>(null);
   const [localPath, setLocalPath] = useState("");
   const [localFiles, setLocalFiles] = useState<RemoteFileEntry[]>([]);
+  const [localQuery, setLocalQuery] = useState("");
+  const [localFilter, setLocalFilter] = useState<FileFilter>("all");
+  const [localShowHidden, setLocalShowHidden] = useState(false);
   const native = isNativeBackend();
   const [localLoading, setLocalLoading] = useState(native);
   const [localError, setLocalError] = useState("");
   const [remotePath, setRemotePath] = useState("");
   const [remoteFiles, setRemoteFiles] = useState<RemoteFileEntry[]>([]);
+  const [remoteQuery, setRemoteQuery] = useState("");
+  const [remoteFilter, setRemoteFilter] = useState<FileFilter>("all");
+  const [remoteShowHidden, setRemoteShowHidden] = useState(false);
   const [remoteLoading, setRemoteLoading] = useState(native && Boolean(host));
   const [remoteError, setRemoteError] = useState("");
 
@@ -190,6 +331,7 @@ export function SftpView() {
     setLocalError("");
     try {
       const result = await listLocalFiles(path || undefined);
+      if (result.path !== localPath) setLocalQuery("");
       setLocalFiles(result.files);
       setLocalPath(result.path);
     } catch (caught) {
@@ -220,6 +362,7 @@ export function SftpView() {
           .getState()
           .updateHost({ ...current, status: "online" });
       }
+      if (result.path !== remotePath) setRemoteQuery("");
       setRemoteFiles(result.files);
       setRemotePath(result.path);
     } catch (caught) {
@@ -319,6 +462,27 @@ export function SftpView() {
     );
   }, [hostSearch, hosts]);
 
+  const visibleLocalFiles = useMemo(
+    () => filterFiles(localFiles, localQuery, localFilter, localShowHidden),
+    [localFiles, localFilter, localQuery, localShowHidden],
+  );
+  const visibleRemoteFiles = useMemo(
+    () => filterFiles(remoteFiles, remoteQuery, remoteFilter, remoteShowHidden),
+    [remoteFiles, remoteFilter, remoteQuery, remoteShowHidden],
+  );
+
+  function resetLocalFilters() {
+    setLocalQuery("");
+    setLocalFilter("all");
+    setLocalShowHidden(false);
+  }
+
+  function resetRemoteFilters() {
+    setRemoteQuery("");
+    setRemoteFilter("all");
+    setRemoteShowHidden(false);
+  }
+
   if (!native) {
     return (
       <div className="flex h-full min-h-0 flex-col">
@@ -351,6 +515,15 @@ export function SftpView() {
                 if (next !== localPath) void loadLocal(next);
               }}
             />
+            <FileToolbar
+              scope="local"
+              query={localQuery}
+              filter={localFilter}
+              showHidden={localShowHidden}
+              onQueryChange={setLocalQuery}
+              onFilterChange={setLocalFilter}
+              onShowHiddenChange={setLocalShowHidden}
+            />
             <FileTableHeader />
             <div className="pd-scroll min-h-0 flex-1">
               {localLoading && localFiles.length === 0 ? (
@@ -367,8 +540,14 @@ export function SftpView() {
                   <Folder className="h-6 w-6" />
                   This folder is empty
                 </div>
+              ) : visibleLocalFiles.length === 0 ? (
+                <NoMatches
+                  showHidden={localShowHidden}
+                  onShowHidden={() => setLocalShowHidden(true)}
+                  onReset={resetLocalFilters}
+                />
               ) : (
-                localFiles.map((file) => (
+                visibleLocalFiles.map((file) => (
                   <FileRow
                     key={file.path}
                     file={file}
@@ -403,6 +582,15 @@ export function SftpView() {
                   }}
                   onDisconnect={() => disconnectHost(host)}
                 />
+                <FileToolbar
+                  scope="remote"
+                  query={remoteQuery}
+                  filter={remoteFilter}
+                  showHidden={remoteShowHidden}
+                  onQueryChange={setRemoteQuery}
+                  onFilterChange={setRemoteFilter}
+                  onShowHiddenChange={setRemoteShowHidden}
+                />
                 <FileTableHeader />
                 <div className="pd-scroll min-h-0 flex-1">
                   {remoteLoading && remoteFiles.length === 0 ? (
@@ -422,8 +610,14 @@ export function SftpView() {
                       <Folder className="h-6 w-6" />
                       This remote folder is empty
                     </div>
+                  ) : visibleRemoteFiles.length === 0 ? (
+                    <NoMatches
+                      showHidden={remoteShowHidden}
+                      onShowHidden={() => setRemoteShowHidden(true)}
+                      onReset={resetRemoteFilters}
+                    />
                   ) : (
-                    remoteFiles.map((file) => (
+                    visibleRemoteFiles.map((file) => (
                       <FileRow
                         key={file.path}
                         file={file}
