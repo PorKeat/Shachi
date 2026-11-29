@@ -23,6 +23,7 @@ import { PortsView } from "@/features/ports-view";
 import { SettingsView } from "@/features/settings-view";
 import { SftpView } from "@/features/sftp-view";
 import { WorkspaceView } from "@/features/workspace-view";
+import { useConnectedHost } from "@/hooks/use-connected-host";
 import { migrateLegacyStorage } from "@/lib/brand-storage";
 import { MOTION_EASE } from "@/lib/motion";
 import { toast } from "@/lib/toast";
@@ -37,6 +38,8 @@ import { listSshConfig } from "@/services/ssh-config";
 function MainArea() {
   const section = useShellStore((state) => state.section);
   const activeConnectionId = useShellStore((state) => state.activeConnectionId);
+  const connectedHost = useConnectedHost();
+  const workspaceKey = connectedHost?.id ?? (activeConnectionId || "none");
   const reduceMotion = useAppReducedMotion();
 
   return (
@@ -51,15 +54,13 @@ function MainArea() {
         className="flex h-full min-h-0 flex-col"
       >
         {(section === "explorer" || section === "terminal") && (
-          <WorkspaceView key={activeConnectionId || "none"} />
+          <WorkspaceView key={workspaceKey} />
         )}
-        {section === "sftp" && (
-          <SftpView key={activeConnectionId || "none"} />
-        )}
+        {section === "sftp" && <SftpView key={workspaceKey} />}
         {section === "connections" && <ConnectionsView />}
         {section === "databases" && <DatabaseView />}
-        {section === "docker" && <DockerView key={activeConnectionId} />}
-        {section === "kubernetes" && <KubernetesView key={activeConnectionId} />}
+        {section === "docker" && <DockerView key={workspaceKey} />}
+        {section === "kubernetes" && <KubernetesView key={workspaceKey} />}
         {section === "monitoring" && <MonitoringView />}
         {section === "ports" && <PortsView />}
         {section === "logs" && <LogsView />}
@@ -79,11 +80,13 @@ export function AppShell() {
   );
   const hosts = useConnectionsStore((state) => state.hosts);
   const activeHost = hosts.find((host) => host.id === activeConnectionId);
+  const connectedHost = useConnectedHost();
+  const probeHostId = connectedHost?.id ?? activeConnectionId;
   const docker = useCapabilityStore(
-    (state) => state.probes[activeConnectionId]?.docker,
+    (state) => state.probes[probeHostId]?.docker,
   );
   const kubernetes = useCapabilityStore(
-    (state) => state.probes[activeConnectionId]?.kubernetes,
+    (state) => state.probes[probeHostId]?.kubernetes,
   );
   const detectCapabilities = useCapabilityStore((state) => state.detect);
   const inspectorOpen = useShellStore((state) => state.inspectorOpen);
@@ -149,6 +152,18 @@ export function AppShell() {
   }, [activeHost, detectCapabilities]);
 
   useEffect(() => {
+    if (connectedHost) return;
+    if (
+      section === "docker" ||
+      section === "kubernetes" ||
+      section === "monitoring" ||
+      section === "ports"
+    ) {
+      setSection("connections");
+    }
+  }, [connectedHost, section, setSection]);
+
+  useEffect(() => {
     if (
       section === "docker" &&
       docker?.status === "ready" &&
@@ -157,8 +172,8 @@ export function AppShell() {
       setSection("connections");
       toast({
         title: "Docker not available",
-        description: activeHost
-          ? `Docker is not installed on ${activeHost.name}, so the page was closed.`
+        description: connectedHost
+          ? `Docker is not installed on ${connectedHost.name}, so the page was closed.`
           : "Select a host first.",
         tone: "warning",
       });
@@ -171,13 +186,13 @@ export function AppShell() {
       setSection("connections");
       toast({
         title: "Kubernetes not available",
-        description: activeHost
-          ? `No Kubernetes context is available on ${activeHost.name}, so the page was closed.`
+        description: connectedHost
+          ? `No Kubernetes context is available on ${connectedHost.name}, so the page was closed.`
           : "Select a host first.",
         tone: "warning",
       });
     }
-  }, [activeHost, docker, kubernetes, section, setSection]);
+  }, [connectedHost, docker, kubernetes, section, setSection]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {

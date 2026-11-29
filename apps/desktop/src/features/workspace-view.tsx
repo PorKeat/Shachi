@@ -2,6 +2,7 @@
 
 import {
   Copy,
+  FolderOpen,
   FolderSync,
   LogOut,
   ScrollText,
@@ -13,14 +14,17 @@ import { CodePane } from "@/components/code-pane";
 import { FileTree } from "@/components/file-tree";
 import { LogViewer } from "@/components/log-viewer";
 import { TerminalPane } from "@/components/terminal-pane";
+import { HostRequiredState } from "@/components/host-context";
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
 import { PopoverMenu, PopoverMenuItem } from "@/components/ui/popover-menu";
 import { ResizeHandle } from "@/components/ui/resize-handle";
 import { Button } from "@/components/ui/button";
 import { Status, connectionTone } from "@/components/ui/status";
 
 import { copyText } from "@/lib/clipboard";
-import { useConnectionsStore } from "@/stores/use-connections-store";
+import { useConnectedHost } from "@/hooks/use-connected-host";
+import { useDisconnectHost } from "@/hooks/use-disconnect-host";
 import { useWorkspaceFileStore } from "@/stores/use-workspace-file-store";
 import { useShellStore } from "@/stores/use-shell-store";
 import { toast } from "@/lib/toast";
@@ -29,27 +33,36 @@ type BottomPanel = "terminal" | "logs";
 
 export function WorkspaceView() {
   const section = useShellStore((state) => state.section);
-  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
-  const hosts = useConnectionsStore((state) => state.hosts);
-  const connection = hosts.find((item) => item.id === activeConnectionId);
+  const connection = useConnectedHost();
+  const disconnectHost = useDisconnectHost();
   const openSftp = useShellStore((state) => state.openSftp);
   const openTerminal = useShellStore((state) => state.openTerminal);
-  const disconnectRemote = useShellStore((state) => state.disconnectRemote);
   const fileHostId = useWorkspaceFileStore((state) => state.hostId);
   const filePath = useWorkspaceFileStore((state) => state.path);
   const fileContent = useWorkspaceFileStore((state) => state.content);
   const fileLoading = useWorkspaceFileStore((state) => state.loading);
   const fileError = useWorkspaceFileStore((state) => state.error);
   const openFile = useWorkspaceFileStore((state) => state.openFile);
-  const clearFile = useWorkspaceFileStore((state) => state.clear);
   const [bottomPanel, setBottomPanel] = useState<BottomPanel>("terminal");
-  const selectedPath = fileHostId === activeConnectionId ? filePath : "";
-  const content = fileHostId === activeConnectionId ? fileContent : "";
-  const loading = fileHostId === activeConnectionId ? fileLoading : false;
-  const error = fileHostId === activeConnectionId ? fileError : "";
+  const selectedPath = fileHostId === connection?.id ? filePath : "";
+  const content = fileHostId === connection?.id ? fileContent : "";
+  const loading = fileHostId === connection?.id ? fileLoading : false;
+  const error = fileHostId === connection?.id ? fileError : "";
 
   if (section === "terminal") {
     return <TerminalPane className="h-full" minimal />;
+  }
+
+  if (!connection) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <PageHeader title="Project" />
+        <HostRequiredState
+          feature="the project workspace"
+          icon={<FolderOpen className="h-5 w-5" />}
+        />
+      </div>
+    );
   }
 
   return (
@@ -57,7 +70,7 @@ export function WorkspaceView() {
       <div className="flex h-14 shrink-0 items-center justify-between gap-3 px-4">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-[16px] font-medium text-text">
-            {connection?.name ?? "Local workspace"}
+            {connection.name}
           </span>
           {connection && (
             <>
@@ -70,7 +83,7 @@ export function WorkspaceView() {
               </Badge>
             </>
           )}
-          {connection?.status === "degraded" && (
+          {connection.status === "degraded" && (
             <Status tone="warning" label="degraded" />
           )}
         </div>
@@ -105,16 +118,7 @@ export function WorkspaceView() {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => {
-                if (connection) {
-                  useConnectionsStore
-                    .getState()
-                    .updateHost({ ...connection, status: "offline" });
-                }
-                clearFile();
-                disconnectRemote();
-                toast({ title: "Disconnected", tone: "info" });
-              }}
+              onClick={() => disconnectHost(connection)}
             >
               <LogOut className="h-4 w-4" />
               Disconnect
@@ -152,20 +156,18 @@ export function WorkspaceView() {
         <Panel defaultSize={22} minSize={16} maxSize={34} className="min-h-0">
           <div className="h-full border-r border-border">
             <FileTree
-              key={connection?.id ?? "none"}
+              key={connection.id}
               selectedPath={selectedPath}
               onSelectFile={(path) => {
-                if (connection) {
-                  void openFile(
-                    {
-                      host: connection.host,
-                      port: connection.port,
-                      user: connection.user,
-                    },
-                    connection.id,
-                    path,
-                  );
-                }
+                void openFile(
+                  {
+                    host: connection.host,
+                    port: connection.port,
+                    user: connection.user,
+                  },
+                  connection.id,
+                  path,
+                );
               }}
             />
           </div>

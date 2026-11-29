@@ -38,7 +38,11 @@ const AVAILABLE = {
 };
 
 async function openInspector(page: Page) {
-  await page.getByText("cap-host", { exact: true }).first().click();
+  await page
+    .getByRole("main")
+    .getByText("cap-host", { exact: true })
+    .first()
+    .click();
   await expect(
     page.getByRole("button", { name: "Hide details panel" }),
   ).toBeVisible();
@@ -153,12 +157,20 @@ test.describe("host capability probes", () => {
     expect((await bridgeCalls(page, "ssh_probe_capabilities")).length).toBe(1);
 
     await page.getByRole("button", { name: "Back to Hosts" }).click();
-    await page.getByText("cap-other", { exact: true }).first().click();
+    await page
+      .getByRole("main")
+      .getByText("cap-other", { exact: true })
+      .first()
+      .click();
     await expect.poll(async () => {
       return (await bridgeCalls(page, "ssh_probe_capabilities")).length;
     }).toBe(2);
 
-    await page.getByText("cap-host", { exact: true }).first().click();
+    await page
+    .getByRole("main")
+    .getByText("cap-host", { exact: true })
+    .first()
+    .click();
     await page.waitForTimeout(350);
     expect((await bridgeCalls(page, "ssh_probe_capabilities")).length).toBe(2);
   });

@@ -20,6 +20,7 @@ import {
 } from "react-resizable-panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { HostRequiredState, HostScope } from "@/components/host-context";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Dialog,
@@ -61,8 +62,8 @@ import {
   type Pod,
 } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { useConnectedHost } from "@/hooks/use-connected-host";
 import { useCapabilityStore } from "@/stores/use-capability-store";
-import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useShellStore } from "@/stores/use-shell-store";
 import { toast } from "@/lib/toast";
 
@@ -306,11 +307,10 @@ export function KubernetesView() {
   const selectedPodName = useShellStore((state) => state.selectedPodName);
   const setSelectedPodName = useShellStore((state) => state.setSelectedPodName);
   const setSection = useShellStore((state) => state.setSection);
-  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
-  const hosts = useConnectionsStore((state) => state.hosts);
-  const activeHost = hosts.find((host) => host.id === activeConnectionId);
+  const connectedHost = useConnectedHost();
+  const connectedHostId = connectedHost?.id ?? "";
   const kubernetes = useCapabilityStore(
-    (state) => state.probes[activeConnectionId]?.kubernetes,
+    (state) => state.probes[connectedHostId]?.kubernetes,
   );
   const [tab, setTab] = useState<MainTab>("pods");
   const [applyOpen, setApplyOpen] = useState(false);
@@ -328,15 +328,13 @@ export function KubernetesView() {
     }
   }
 
-  if (!activeHost) {
+  if (!connectedHost) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PageHeader title="Kubernetes" description="No host selected" />
-        <EmptyState
-          className="flex-1"
+        <PageHeader title="Kubernetes" />
+        <HostRequiredState
+          feature="Kubernetes"
           icon={<Boxes className="h-5 w-5" />}
-          title="Select a host"
-          description="Select a host to inspect its Kubernetes context."
         />
       </div>
     );
@@ -347,13 +345,14 @@ export function KubernetesView() {
       <div className="flex h-full min-h-0 flex-col">
         <PageHeader
           title="Kubernetes"
-          description={`${activeHost.name} · Checking…`}
+          context={<HostScope host={connectedHost} />}
+          description="Checking…"
         />
         <EmptyState
           className="flex-1"
           icon={<Spinner className="h-5 w-5" label="Checking Kubernetes" />}
           title="Checking Kubernetes"
-          description={`Looking for a Kubernetes context on ${activeHost.name}.`}
+          description={`Looking for a Kubernetes context on ${connectedHost.name}.`}
         />
       </div>
     );
@@ -362,7 +361,10 @@ export function KubernetesView() {
   if (kubernetes.status === "error") {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PageHeader title="Kubernetes" description={activeHost.name} />
+        <PageHeader
+          title="Kubernetes"
+          context={<HostScope host={connectedHost} />}
+        />
         <EmptyState
           className="flex-1"
           icon={<Boxes className="h-5 w-5" />}
@@ -385,12 +387,15 @@ export function KubernetesView() {
   if (!kubernetes.capability.available) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PageHeader title="Kubernetes" description={activeHost.name} />
+        <PageHeader
+          title="Kubernetes"
+          context={<HostScope host={connectedHost} />}
+        />
         <EmptyState
           className="flex-1"
           icon={<Boxes className="h-5 w-5" />}
           title="Kubernetes is not available"
-          description={`No Kubernetes context was found on ${activeHost.name}. Select another host or check the host details.`}
+          description={`No Kubernetes context was found on ${connectedHost.name}. Select another host or check the host details.`}
           actions={
             <Button
               variant="secondary"
@@ -411,6 +416,7 @@ export function KubernetesView() {
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title="Kubernetes"
+        context={<HostScope host={connectedHost} />}
         description={`${cluster.context ?? "cluster"} · ${cluster.namespace ?? "default"} · ${pods.length} pods · ${pods.filter((pod) => pod.ready === "1/1").length} ready`}
         actions={
           <>

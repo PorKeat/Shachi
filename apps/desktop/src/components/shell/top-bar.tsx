@@ -42,6 +42,7 @@ import { MOTION_EASE, MOTION_SPRING } from "@/lib/motion";
 import { appNotifications } from "@/lib/notifications";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { useConnectedHost } from "@/hooks/use-connected-host";
 import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useShellStore, type Section } from "@/stores/use-shell-store";
 
@@ -70,13 +71,21 @@ export function TopBar() {
   const activeConnectionId = useShellStore((state) => state.activeConnectionId);
   const hosts = useConnectionsStore((state) => state.hosts);
   const activeHost = hosts.find((host) => host.id === activeConnectionId);
+  const connectedHost = useConnectedHost();
+  const sessionHost = connectedHost ?? activeHost;
   const { shortcut } = usePlatformShortcuts();
   const reduceMotion = useAppReducedMotion();
   const [notifications, setNotifications] = useState(appNotifications);
   const unread = notifications.filter((notification) => !notification.read).length;
   const terminalOpen = section === "terminal";
   const focusMode =
-    section === "explorer" || section === "sftp" || section === "terminal";
+    section === "explorer" ||
+    section === "sftp" ||
+    section === "terminal" ||
+    section === "docker" ||
+    section === "kubernetes" ||
+    section === "monitoring" ||
+    section === "ports";
   const workspaceTabs: WorkspaceTab[] = [
     projectTabOpen
       ? {
@@ -92,7 +101,7 @@ export function TopBar() {
           id: "terminal",
           label: activeHost?.name ?? "SSH Terminal",
           icon: SquareTerminal,
-          closeLabel: `Close ${activeHost?.name ?? "SSH"} terminal`,
+          closeLabel: `Close ${sessionHost?.name ?? "SSH"} terminal`,
           onClose: closeTerminalTab,
         }
       : null,

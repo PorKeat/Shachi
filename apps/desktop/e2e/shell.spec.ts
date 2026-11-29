@@ -142,6 +142,12 @@ test("command palette keeps its footer clear of the scroll area", async ({
 }) => {
   await installTauriBridge(page, { hosts: [HOST] });
   await gotoHosts(page);
+  await page.getByRole("button", { name: "Connect to shell-host" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Open terminal" })
+    .click();
+  await expect(page.locator(".xterm")).toBeVisible();
   await page.keyboard.press(`${MOD}+k`);
 
   const list = page.locator('[data-slot="command-list"]');

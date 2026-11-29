@@ -4,11 +4,13 @@ import { cn } from "@/lib/utils";
 export function PageHeader({
   title,
   description,
+  context,
   actions,
   className,
 }: {
   title: string;
   description?: string;
+  context?: ReactNode;
   actions?: ReactNode;
   className?: string;
 }) {
@@ -23,13 +25,16 @@ export function PageHeader({
         <h1 className="truncate text-lg font-semibold leading-6 tracking-[-0.02em] text-text">
           {title}
         </h1>
+        {context}
         {description && (
-          <p className="hidden min-w-0 truncate text-[16px] text-subtle lg:block">
+          <p className="hidden min-w-0 truncate text-[16px] text-subtle xl:block">
             {description}
           </p>
         )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>
+      )}
     </header>
   );
 }

@@ -10,7 +10,10 @@ Securely connect to remote Linux servers and keep sessions healthy.
 - Connection status and automatic reconnection with backoff.
 - Connecting opens Project, Terminal, and SFTP workspace tabs in that order.
 - Disconnect closes all remote workspace tabs and returns to Hosts.
-- Infrastructure navigation is hidden until a workspace is open and disappears when every workspace tab is closed.
+- The sidebar pins the connected host in a compact host card with its OS mark, address, latency, and disconnect action.
+- Host-scoped navigation is grouped under **This host** and is hidden until a workspace is connected. Docker and Kubernetes only appear when that host supports them.
+- Host-scoped pages (Docker, Kubernetes, Monitoring, Port forwarding) stay pinned to the connected host even if another host is selected in the browser.
+- Host-scoped pages and command-palette entries are hidden when no host is connected.
 - Connection timeout and session management.
 - Host profiles start empty; no seeded fixture hosts are loaded.
 - Profiles created in the app persist locally and are rehydrated on launch.

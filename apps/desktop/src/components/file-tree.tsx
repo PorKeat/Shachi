@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/icons";
 import { useEffect, useState } from "react";
 import { OsIcon } from "@/components/ui/os-icon";
+import { useConnectedHost } from "@/hooks/use-connected-host";
 import { useIsNativeBackend } from "@/hooks/use-is-native-backend";
 import {
   listRemoteFiles,
@@ -43,9 +44,7 @@ export function FileTree({
 }) {
   const native = useIsNativeBackend();
   const openSftp = useShellStore((state) => state.openSftp);
-  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
-  const hosts = useConnectionsStore((state) => state.hosts);
-  const host = hosts.find((item) => item.id === activeConnectionId);
+  const host = useConnectedHost();
   const [root, setRoot] = useState<RemoteListResult | null>(null);
   const [children, setChildren] = useState<Record<string, RemoteFileEntry[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());

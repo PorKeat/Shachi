@@ -36,6 +36,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Status, connectionTone } from "@/components/ui/status";
+import { useConnectedHost } from "@/hooks/use-connected-host";
 import { copyText } from "@/lib/clipboard";
 import { OsIcon } from "@/components/ui/os-icon";
 import { formatLastUsed } from "@/lib/format";
@@ -283,12 +284,30 @@ function ConnectionInspector() {
 function ConnectionActions() {
   const openTerminal = useShellStore((state) => state.openTerminal);
   const openFiles = useShellStore((state) => state.openFiles);
+  const connectTo = useShellStore((state) => state.connectTo);
   const activeConnectionId = useShellStore((state) => state.activeConnectionId);
   const connection = useConnectionsStore((state) =>
     state.hosts.find((host) => host.id === activeConnectionId),
   );
+  const connectedHost = useConnectedHost();
 
   if (!connection) return null;
+
+  if (connectedHost?.id !== connection.id) {
+    return (
+      <div className="flex shrink-0 gap-2 p-3 pt-0">
+        <Button
+          variant="primary"
+          size="sm"
+          className="flex-1"
+          onClick={() => connectTo(connection.id)}
+        >
+          <Terminal className="h-4 w-4" />
+          Connect
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex shrink-0 gap-2 p-3 pt-0">
@@ -311,11 +330,10 @@ function ConnectionActions() {
 
 function DockerInspector() {
   const selectedContainerId = useShellStore((state) => state.selectedContainerId);
-  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
-  const hosts = useConnectionsStore((state) => state.hosts);
-  const activeHost = hosts.find((item) => item.id === activeConnectionId);
+  const activeHost = useConnectedHost();
+  const connectedHostId = activeHost?.id ?? "";
   const probe = useCapabilityStore(
-    (state) => state.probes[activeConnectionId],
+    (state) => state.probes[connectedHostId],
   );
   const docker =
     probe?.docker.status === "ready" ? probe.docker.capability : undefined;
@@ -372,11 +390,10 @@ function DockerInspector() {
 
 function KubernetesInspector() {
   const selectedPodName = useShellStore((state) => state.selectedPodName);
-  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
-  const hosts = useConnectionsStore((state) => state.hosts);
-  const activeHost = hosts.find((item) => item.id === activeConnectionId);
+  const activeHost = useConnectedHost();
+  const connectedHostId = activeHost?.id ?? "";
   const probe = useCapabilityStore(
-    (state) => state.probes[activeConnectionId],
+    (state) => state.probes[connectedHostId],
   );
   const kubernetes =
     probe?.kubernetes.status === "ready"
@@ -428,9 +445,7 @@ function KubernetesInspector() {
 }
 
 function MonitoringInspector() {
-  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
-  const hosts = useConnectionsStore((state) => state.hosts);
-  const host = hosts.find((item) => item.id === activeConnectionId);
+  const host = useConnectedHost();
 
   if (!host) {
     return (
@@ -468,6 +483,7 @@ function MonitoringInspector() {
 }
 
 function PortsInspector() {
+  const host = useConnectedHost();
   return (
     <>
       <Section label="Tunnels">
@@ -480,9 +496,12 @@ function PortsInspector() {
               Port forwarding
             </div>
             <div className="font-mono text-[16px] text-subtle">
-              Managed in the workspace
+              {host ? `${host.user}@${host.host}` : "Managed in the workspace"}
             </div>
           </div>
+          {host && (
+            <Status tone={connectionTone(host.status)} label={host.status} />
+          )}
         </div>
       </Section>
       <Section label="Live tunnels">

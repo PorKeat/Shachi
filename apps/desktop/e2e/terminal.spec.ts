@@ -303,7 +303,9 @@ test.describe("SSH terminal", () => {
         return closed.some((call) => call.args.sessionId === id);
       })
       .toBe(true);
-    await expect(page.getByText("offline", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("main").getByText("offline", { exact: true }).first(),
+    ).toBeVisible();
   });
 
   test("shows an empty state when no host is selected", async ({ page }) => {

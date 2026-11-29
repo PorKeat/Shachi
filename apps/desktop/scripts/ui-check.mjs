@@ -185,6 +185,17 @@ await settle();
 await page.getByRole("button", { name: "Close details panel" }).click();
 await settle();
 
+await page.getByRole("button", { name: "Connect to prod-api-01" }).click();
+await page.waitForTimeout(250);
+await page.screenshot({ path: `${outDir}/01c-connect-dialog.png`, fullPage: false });
+await page
+  .getByRole("dialog")
+  .getByRole("button", { name: "Open terminal" })
+  .click();
+await page.waitForTimeout(400);
+await page.getByRole("button", { name: "Show sidebar" }).click();
+await shot("01d-connected-sidebar");
+
 const title = await page.title();
 const overflow = await page.evaluate(() => ({
   scrollWidth: document.documentElement.scrollWidth,

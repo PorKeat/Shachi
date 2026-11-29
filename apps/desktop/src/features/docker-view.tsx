@@ -21,6 +21,7 @@ import {
 } from "react-resizable-panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { HostRequiredState, HostScope } from "@/components/host-context";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
@@ -46,8 +47,8 @@ import {
   type Container,
 } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { useConnectedHost } from "@/hooks/use-connected-host";
 import { useCapabilityStore } from "@/stores/use-capability-store";
-import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useShellStore } from "@/stores/use-shell-store";
 import { toast } from "@/lib/toast";
 
@@ -242,11 +243,10 @@ export function DockerView() {
   const dockerTab = useShellStore((state) => state.dockerTab);
   const setDockerTab = useShellStore((state) => state.setDockerTab);
   const setSection = useShellStore((state) => state.setSection);
-  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
-  const hosts = useConnectionsStore((state) => state.hosts);
-  const activeHost = hosts.find((host) => host.id === activeConnectionId);
+  const connectedHost = useConnectedHost();
+  const connectedHostId = connectedHost?.id ?? "";
   const docker = useCapabilityStore(
-    (state) => state.probes[activeConnectionId]?.docker,
+    (state) => state.probes[connectedHostId]?.docker,
   );
   const selectedContainerId = useShellStore((state) => state.selectedContainerId);
   const setSelectedContainerId = useShellStore((state) => state.setSelectedContainerId);
@@ -266,15 +266,13 @@ export function DockerView() {
     }
   }
 
-  if (!activeHost) {
+  if (!connectedHost) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PageHeader title="Docker" description="No host selected" />
-        <EmptyState
-          className="flex-1"
+        <PageHeader title="Docker" />
+        <HostRequiredState
+          feature="Docker"
           icon={<ContainerIcon className="h-5 w-5" />}
-          title="Select a host"
-          description="Select a host to inspect its Docker environment."
         />
       </div>
     );
@@ -285,13 +283,14 @@ export function DockerView() {
       <div className="flex h-full min-h-0 flex-col">
         <PageHeader
           title="Docker"
-          description={`${activeHost.name} · Checking…`}
+          context={<HostScope host={connectedHost} />}
+          description="Checking…"
         />
         <EmptyState
           className="flex-1"
           icon={<Spinner className="h-5 w-5" label="Checking Docker" />}
           title="Checking Docker"
-          description={`Looking for the Docker daemon on ${activeHost.name}.`}
+          description={`Looking for the Docker daemon on ${connectedHost.name}.`}
         />
       </div>
     );
@@ -300,7 +299,7 @@ export function DockerView() {
   if (docker.status === "error") {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PageHeader title="Docker" description={activeHost.name} />
+        <PageHeader title="Docker" context={<HostScope host={connectedHost} />} />
         <EmptyState
           className="flex-1"
           icon={<ContainerIcon className="h-5 w-5" />}
@@ -323,12 +322,12 @@ export function DockerView() {
   if (!docker.capability.available) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PageHeader title="Docker" description={activeHost.name} />
+        <PageHeader title="Docker" context={<HostScope host={connectedHost} />} />
         <EmptyState
           className="flex-1"
           icon={<ContainerIcon className="h-5 w-5" />}
           title="Docker is not available"
-          description={`Docker was not detected on ${activeHost.name}. Select another host or check the host details.`}
+          description={`Docker was not detected on ${connectedHost.name}. Select another host or check the host details.`}
           actions={
             <Button
               variant="secondary"
@@ -417,7 +416,8 @@ export function DockerView() {
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title="Docker"
-        description={`${activeHost.name} · Docker ${docker.capability.version ?? "unknown"} · ${items.filter((container) => container.status === "running").length} running · ${items.filter((container) => container.status === "exited").length} exited`}
+        context={<HostScope host={connectedHost} />}
+        description={`Docker ${docker.capability.version ?? "unknown"} · ${items.filter((container) => container.status === "running").length} running · ${items.filter((container) => container.status === "exited").length} exited`}
         actions={
           <>
             <Button
@@ -437,7 +437,7 @@ export function DockerView() {
               </PopoverTrigger>
               <PopoverContent align="end" sideOffset={8} className="w-[360px] p-4">
                 <RunContainerForm
-                  hostName={activeHost.name}
+                  hostName={connectedHost.name}
                   onClose={() => setRunOpen(false)}
                   onRun={runContainer}
                 />

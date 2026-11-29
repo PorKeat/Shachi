@@ -9,15 +9,20 @@ import {
   Database,
   Fingerprint,
   LoaderCircle,
+  LogOut,
   ScrollText,
   Server,
   Settings,
 } from "@/components/ui/icons";
 import type { AppIcon } from "@/components/ui/icons";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { Button } from "@/components/ui/button";
+import { OsIcon } from "@/components/ui/os-icon";
 import { useAppReducedMotion } from "@/components/motion-preference";
-import { MOTION_EASE, MOTION_SPRING } from "@/lib/motion";
+import { useConnectedHost } from "@/hooks/use-connected-host";
+import { useDisconnectHost } from "@/hooks/use-disconnect-host";
 import { useIsNativeBackend } from "@/hooks/use-is-native-backend";
+import { MOTION_EASE, MOTION_SPRING } from "@/lib/motion";
 import { settingsNav } from "@/lib/settings-nav";
 import { cn } from "@/lib/utils";
 import { useCapabilityStore } from "@/stores/use-capability-store";
@@ -44,35 +49,32 @@ export function AppSidebar() {
   const setSection = useShellStore((state) => state.setSection);
   const settingsSection = useShellStore((state) => state.settingsSection);
   const setSettingsSection = useShellStore((state) => state.setSettingsSection);
-  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
-  const sftpHostId = useShellStore((state) => state.sftpHostId);
   const hosts = useConnectionsStore((state) => state.hosts);
-  const activeHost = hosts.find((host) => host.id === activeConnectionId);
+  const connectedHost = useConnectedHost();
+  const disconnectHost = useDisconnectHost();
+  const connectedHostId = connectedHost?.id ?? "";
   const docker = useCapabilityStore(
-    (state) => state.probes[activeConnectionId]?.docker,
+    (state) => state.probes[connectedHostId]?.docker,
   );
   const kubernetes = useCapabilityStore(
-    (state) => state.probes[activeConnectionId]?.kubernetes,
+    (state) => state.probes[connectedHostId]?.kubernetes,
   );
   const dockerChecking =
-    Boolean(activeHost) && (!docker || docker.status === "checking");
+    Boolean(connectedHost) && (!docker || docker.status === "checking");
   const dockerAvailable =
     docker?.status === "ready" && docker.capability.available;
   const kubernetesChecking =
-    Boolean(activeHost) && (!kubernetes || kubernetes.status === "checking");
+    Boolean(connectedHost) &&
+    (!kubernetes || kubernetes.status === "checking");
   const kubernetesAvailable =
     kubernetes?.status === "ready" && kubernetes.capability.available;
 
   const workspaceItems = workspaceNav.filter(
     (item) => native || item.id !== "known-hosts",
   );
-  const infrastructureVisible =
-    activeHost !== undefined &&
-    sftpHostId !== null &&
-    section !== "connections";
 
-  const infrastructureNav: SidebarNavItem[] = [
-    { id: "ports", label: "Port forwarding", icon: ArrowLeftRight },
+  const hostNav: SidebarNavItem[] = [
+    { id: "monitoring", label: "Monitoring", icon: Activity },
     ...(dockerChecking
       ? [
           {
@@ -97,7 +99,7 @@ export function AppSidebar() {
       : kubernetesAvailable
         ? [{ id: "kubernetes" as const, label: "Kubernetes", icon: Boxes }]
         : []),
-    { id: "monitoring", label: "Monitoring", icon: Activity },
+    { id: "ports", label: "Port forwarding", icon: ArrowLeftRight },
   ];
 
   const reduceMotion = useAppReducedMotion();
@@ -245,12 +247,72 @@ export function AppSidebar() {
                 transition={menuTransition}
                 className="flex min-h-0 flex-1 flex-col"
               >
+                {connectedHost && (
+                  <div className="shrink-0 px-3 pt-3">
+                    <div className="rounded-[12px] bg-surface/80 p-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="pd-icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-accent">
+                          <OsIcon
+                            distro={connectedHost.distro}
+                            os={connectedHost.os}
+                            className="h-4 w-4"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1">
+                            <span className="min-w-0 flex-1 truncate text-[16px] font-medium text-text">
+                              {connectedHost.name}
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 shrink-0"
+                              aria-label={`Disconnect from ${connectedHost.name}`}
+                              title={`Disconnect from ${connectedHost.name}`}
+                              onClick={() => disconnectHost(connectedHost)}
+                            >
+                              <LogOut className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-2 flex min-w-0 items-center gap-1.5 font-mono text-[16px] text-subtle">
+                        <span className="truncate">
+                          {connectedHost.user}@{connectedHost.host}
+                        </span>
+                        {connectedHost.latency > 0 && (
+                          <span className="shrink-0">
+                            · {connectedHost.latency} ms
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <nav
                   className="pd-scroll flex-1 overflow-y-auto px-3 py-3"
                   aria-label="Main"
                   aria-busy={dockerChecking || kubernetesChecking}
                 >
+                  {connectedHost && (
+                    <div role="group" aria-labelledby="host-nav-label">
+                      <div
+                        id="host-nav-label"
+                        className="mb-1.5 flex items-center gap-2 px-3"
+                      >
+                        <span className="font-mono text-[16px] font-medium tracking-[0.12em] text-subtle uppercase">
+                          This host
+                        </span>
+                      </div>
+                      <div className="space-y-0.5">
+                        {hostNav.map(renderNavItem)}
+                      </div>
+                    </div>
+                  )}
+
                   <div
+                    className={connectedHost ? "mt-5" : undefined}
                     role="group"
                     aria-labelledby="workspace-nav-label"
                   >
@@ -266,26 +328,6 @@ export function AppSidebar() {
                       {workspaceItems.map(renderNavItem)}
                     </div>
                   </div>
-
-                  {infrastructureVisible && (
-                    <div
-                      className="mt-5"
-                      role="group"
-                      aria-labelledby="infrastructure-nav-label"
-                    >
-                      <div
-                        id="infrastructure-nav-label"
-                        className="mb-1.5 flex items-center gap-2 px-3"
-                      >
-                        <span className="font-mono text-[16px] font-medium tracking-[0.12em] text-subtle uppercase">
-                          Infrastructure
-                        </span>
-                      </div>
-                      <div className="space-y-0.5">
-                        {infrastructureNav.map(renderNavItem)}
-                      </div>
-                    </div>
-                  )}
                 </nav>
 
                 <div className="p-3">

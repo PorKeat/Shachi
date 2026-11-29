@@ -28,6 +28,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { useConnectedHost } from "@/hooks/use-connected-host";
 import { usePlatformShortcuts } from "@/hooks/use-platform-shortcuts";
 import { isNativeBackend } from "@/services/native-backend";
 
@@ -45,6 +46,16 @@ interface PaletteCommand {
   run: () => void;
 }
 
+const hostScopedNav = new Set<Section>([
+  "explorer",
+  "sftp",
+  "terminal",
+  "docker",
+  "kubernetes",
+  "monitoring",
+  "ports",
+]);
+
 function CommandPalettePanel({ onClose }: { onClose: () => void }) {
   const { shortcut } = usePlatformShortcuts();
   const native = isNativeBackend();
@@ -57,10 +68,11 @@ function CommandPalettePanel({ onClose }: { onClose: () => void }) {
   const openSftp = useShellStore((state) => state.openSftp);
   const toggleTheme = useShellStore((state) => state.toggleTheme);
   const toggleInspector = useShellStore((state) => state.toggleInspector);
-  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
+  const connectedHost = useConnectedHost();
+  const connectedHostId = connectedHost?.id ?? "";
   const hosts = useConnectionsStore((state) => state.hosts);
-  const activeProbe = useCapabilityStore(
-    (state) => state.probes[activeConnectionId],
+  const connectedProbe = useCapabilityStore(
+    (state) => state.probes[connectedHostId],
   );
 
   const commands = useMemo<PaletteCommand[]>(() => {
@@ -85,61 +97,71 @@ function CommandPalettePanel({ onClose }: { onClose: () => void }) {
 
     const visibleNav = nav.filter((item) => {
       if (item.id === "known-hosts" && !native) return false;
+      if (hostScopedNav.has(item.id) && !connectedHost) return false;
       if (item.id === "docker") {
         return (
-          activeProbe?.docker.status === "ready" &&
-          activeProbe.docker.capability.available
+          connectedProbe?.docker.status === "ready" &&
+          connectedProbe.docker.capability.available
         );
       }
       if (item.id === "kubernetes") {
         return (
-          activeProbe?.kubernetes.status === "ready" &&
-          activeProbe.kubernetes.capability.available
+          connectedProbe?.kubernetes.status === "ready" &&
+          connectedProbe.kubernetes.capability.available
         );
       }
       return true;
     });
 
+    const workspaceActions: PaletteCommand[] = connectedHost
+      ? [
+          {
+            id: "action-terminal",
+            label: "Open terminal",
+            group: "This host",
+            hint: shortcut("T"),
+            icon: SquareTerminal,
+            run: () => openTerminal(),
+          },
+          {
+            id: "action-project",
+            label: "Open project workspace",
+            group: "This host",
+            icon: FolderOpen,
+            run: () => openFiles(),
+          },
+          {
+            id: "action-sftp",
+            label: "Open SFTP",
+            group: "This host",
+            icon: FolderSync,
+            run: () => openSftp(),
+          },
+        ]
+      : [];
+
     return [
       ...visibleNav.map((item) => ({
         id: `nav-${item.id}`,
         label: `Go to ${item.label}`,
-        group: "Navigation",
+        group: hostScopedNav.has(item.id) ? "This host" : "Navigation",
         icon: item.icon,
         keywords: item.id,
         run: () => setSection(item.id),
       })),
+      ...workspaceActions,
       ...hosts.map((connection) => ({
         id: `connect-${connection.id}`,
         label: `Connect to ${connection.name}`,
         group: "Connections",
-        hint: `${connection.user}@${connection.host}`,
+        hint:
+          connection.id === connectedHostId
+            ? "Connected"
+            : `${connection.user}@${connection.host}`,
         keywords: `${connection.host} ${connection.tags.join(" ")}`,
         icon: Server,
         run: () => connectTo(connection.id),
       })),
-      {
-        id: "action-terminal",
-        label: "Open terminal",
-        group: "Actions",
-        hint: shortcut("T"),
-        icon: SquareTerminal,
-        run: () => openTerminal(),
-      },
-      {
-        id: "action-project",
-        label: "Open project workspace",
-        group: "Actions",
-        icon: FolderOpen,
-        run: () => openFiles(),
-      },
-      {
-        id: "action-sftp",
-        label: "Open SFTP",
-        group: "Actions",
-        icon: FolderSync,
-        run: () => openSftp(),
-      },
       {
         id: "action-new-connection",
         label: "New connection",
@@ -166,7 +188,9 @@ function CommandPalettePanel({ onClose }: { onClose: () => void }) {
       },
     ];
   }, [
-    activeProbe,
+    connectedHost,
+    connectedHostId,
+    connectedProbe,
     connectTo,
     hosts,
     native,
@@ -180,10 +204,11 @@ function CommandPalettePanel({ onClose }: { onClose: () => void }) {
     toggleTheme,
   ]);
 
-  const groups = useMemo(
-    () => Array.from(new Set(commands.map((command) => command.group))),
-    [commands],
-  );
+  const groups = useMemo(() => {
+    const order = ["This host", "Navigation", "Connections", "Actions"];
+    const present = new Set(commands.map((command) => command.group));
+    return order.filter((group) => present.has(group));
+  }, [commands]);
 
   function runCommand(command: PaletteCommand) {
     onClose();

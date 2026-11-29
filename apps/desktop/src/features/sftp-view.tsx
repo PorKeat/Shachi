@@ -29,6 +29,7 @@ import {
   listRemoteFiles,
   type RemoteFileEntry,
 } from "@/services/remote-files";
+import { useDisconnectHost } from "@/hooks/use-disconnect-host";
 import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useWorkspaceFileStore } from "@/stores/use-workspace-file-store";
 import { useShellStore } from "@/stores/use-shell-store";
@@ -167,10 +168,9 @@ export function SftpView() {
     (state) => state.setActiveConnectionId,
   );
   const setSection = useShellStore((state) => state.setSection);
-  const disconnectRemote = useShellStore((state) => state.disconnectRemote);
   const openRemoteFile = useShellStore((state) => state.openRemoteFile);
+  const disconnectHost = useDisconnectHost();
   const openFile = useWorkspaceFileStore((state) => state.openFile);
-  const clearFile = useWorkspaceFileStore((state) => state.clear);
   const hosts = useConnectionsStore((state) => state.hosts);
   const host = hosts.find((connection) => connection.id === sftpHostId);
   const [hostSearch, setHostSearch] = useState("");
@@ -383,19 +383,7 @@ export function SftpView() {
                     const next = parentPath(remotePath);
                     if (next !== remotePath) void loadRemote(host, next);
                   }}
-                  onDisconnect={() => {
-                    const current = useConnectionsStore
-                      .getState()
-                      .hosts.find((item) => item.id === host.id);
-                    if (current) {
-                      useConnectionsStore
-                        .getState()
-                        .updateHost({ ...current, status: "offline" });
-                    }
-                    clearFile();
-                    disconnectRemote();
-                    toast({ title: "Disconnected", tone: "info" });
-                  }}
+                  onDisconnect={() => disconnectHost(host)}
                 />
                 <FileTableHeader />
                 <div className="pd-scroll min-h-0 flex-1">

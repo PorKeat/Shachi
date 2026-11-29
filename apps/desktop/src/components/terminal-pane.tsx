@@ -29,6 +29,7 @@ import { copyText } from "@/lib/clipboard";
 import { isNativeBackend } from "@/services/native-backend";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { useConnectedHost } from "@/hooks/use-connected-host";
 import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useShellStore } from "@/stores/use-shell-store";
 
@@ -44,7 +45,9 @@ export function TerminalPane({
   const activeConnectionId = useShellStore((state) => state.activeConnectionId);
   const setSection = useShellStore((state) => state.setSection);
   const hosts = useConnectionsStore((state) => state.hosts);
-  const connection = hosts.find((item) => item.id === activeConnectionId);
+  const connectedHost = useConnectedHost();
+  const connection =
+    connectedHost ?? hosts.find((item) => item.id === activeConnectionId);
   const [split, setSplit] = useState(false);
   const [maximized, setMaximized] = useState(false);
   const terminalRef = useRef<TerminalSessionHandle>(null);

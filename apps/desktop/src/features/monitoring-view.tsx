@@ -13,7 +13,7 @@ import { useMemo, useState } from "react";
 import { AreaChart } from "@/components/ui/area-chart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
+import { HostRequiredState, HostScope } from "@/components/host-context";
 import { PageHeader } from "@/components/ui/page-header";
 import { Progress } from "@/components/ui/progress";
 import { Status } from "@/components/ui/status";
@@ -36,8 +36,7 @@ import {
   processes,
 } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
-import { useConnectionsStore } from "@/stores/use-connections-store";
-import { useShellStore } from "@/stores/use-shell-store";
+import { useConnectedHost } from "@/hooks/use-connected-host";
 import { toast } from "@/lib/toast";
 
 const ranges = ["1h", "6h", "24h", "7d"] as const;
@@ -111,34 +110,19 @@ function MetricCard({
 }
 
 export function MonitoringView() {
-  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
-  const setSection = useShellStore((state) => state.setSection);
-  const hosts = useConnectionsStore((state) => state.hosts);
+  const connectedHost = useConnectedHost();
   const [range, setRange] = useState<Range>("1h");
   const [lastChecked, setLastChecked] = useState("12s ago");
   const cpuData = useMemo(() => rangeSeries(cpuSeries, range, 1), [range]);
   const memoryData = useMemo(() => rangeSeries(memorySeries, range, 3), [range]);
   const networkData = useMemo(() => rangeSeries(networkSeries, range, 5), [range]);
-  const connection = hosts.find((item) => item.id === activeConnectionId) ?? hosts[0];
-
-  if (!connection) {
+  if (!connectedHost) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PageHeader title="Monitoring" description="No host selected" />
-        <EmptyState
-          className="flex-1"
+        <PageHeader title="Monitoring" />
+        <HostRequiredState
+          feature="Monitoring"
           icon={<Server className="h-5 w-5" />}
-          title="Select a host"
-          description="Add or select a host to inspect its metrics."
-          actions={
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setSection("connections")}
-            >
-              Add host
-            </Button>
-          }
         />
       </div>
     );
@@ -148,7 +132,8 @@ export function MonitoringView() {
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title="Monitoring"
-        description={`${connection.name} · ${connection.os} · last ${range}`}
+        context={<HostScope host={connectedHost} />}
+        description={`${connectedHost.os || "Linux"} · last ${range}`}
         actions={
           <>
             <ToggleGroup
@@ -193,7 +178,7 @@ export function MonitoringView() {
           <MetricCard
             icon={Cpu}
             label="CPU"
-            value={`${connection.cpu}%`}
+            value={`${connectedHost.cpu}%`}
             detail="8 vCPU · load 0.82"
             data={cpuData}
             tone="accent"
@@ -201,7 +186,7 @@ export function MonitoringView() {
           <MetricCard
             icon={MemoryStick}
             label="Memory"
-            value={`${connection.memory}%`}
+            value={`${connectedHost.memory}%`}
             detail="10.9 / 16 GB"
             data={memoryData}
             tone="success"
@@ -209,7 +194,7 @@ export function MonitoringView() {
           <MetricCard
             icon={HardDrive}
             label="Disk"
-            value={`${connection.disk}%`}
+            value={`${connectedHost.disk}%`}
             detail="43 / 80 GB"
             data={[48, 49, 50, 51, 52, 53, 53, 54, 54, 54, 54, 54]}
             tone="warning"
@@ -228,14 +213,14 @@ export function MonitoringView() {
           <AreaChart
             data={cpuData}
             label="CPU utilization"
-            value={`${connection.cpu}`}
+            value={`${connectedHost.cpu}`}
             color="var(--accent)"
             fill
           />
           <AreaChart
             data={memoryData}
             label="Memory utilization"
-            value={`${connection.memory}`}
+            value={`${connectedHost.memory}`}
             color="var(--success)"
             fill
           />

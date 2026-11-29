@@ -14,9 +14,9 @@ import {
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { HostRequiredState, HostScope } from "@/components/host-context";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { SelectField as Select } from "@/components/ui/select-field";
 import { PageHeader } from "@/components/ui/page-header";
 import { PopoverMenu, PopoverMenuItem } from "@/components/ui/popover-menu";
 import { Status, type StatusTone } from "@/components/ui/status";
@@ -30,11 +30,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+import { useConnectedHost } from "@/hooks/use-connected-host";
 import { copyText } from "@/lib/clipboard";
 import { sumTrafficLabels } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
-import { useConnectionsStore } from "@/stores/use-connections-store";
 
 interface Tunnel {
   id: string;
@@ -55,12 +55,10 @@ function tunnelTone(status: Tunnel["status"]): StatusTone {
 }
 
 export function PortsView() {
+  const connectedHost = useConnectedHost();
   const [rows, setRows] = useState<Tunnel[]>([]);
   const [localPort, setLocalPort] = useState("5432");
   const [remote, setRemote] = useState("");
-  const [host, setHost] = useState("");
-  const hosts = useConnectionsStore((state) => state.hosts);
-  const selectedHost = host || hosts[0]?.name || "";
   const active = rows.filter((row) => row.status === "active").length;
   const stopped = rows.filter((row) => row.status === "stopped").length;
   const conflicts = rows.length - new Set(rows.map((row) => row.local)).size;
@@ -82,10 +80,7 @@ export function PortsView() {
   }
 
   function createTunnel() {
-    if (!selectedHost) {
-      toast({ title: "Add a host before creating a tunnel", tone: "warning" });
-      return;
-    }
+    if (!connectedHost) return;
     if (!localPort.trim() || !remote.trim()) {
       toast({ title: "Local and remote ports are required", tone: "warning" });
       return;
@@ -94,7 +89,7 @@ export function PortsView() {
       id: `t-${Date.now()}`,
       local: `localhost:${localPort.trim()}`,
       remote: remote.trim(),
-      host: selectedHost,
+      host: connectedHost.name,
       status: "active",
       traffic: "0 B",
       uptime: "now",
@@ -107,10 +102,23 @@ export function PortsView() {
     });
   }
 
+  if (!connectedHost) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <PageHeader title="Port forwarding" />
+        <HostRequiredState
+          feature="port forwarding"
+          icon={<ArrowLeftRight className="h-5 w-5" />}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title="Port forwarding"
+        context={<HostScope host={connectedHost} />}
         description={`${rows.length} tunnels · ${active} active · ${stopped} stopped · ${conflicts} conflicts`}
         actions={
           <Button
@@ -182,27 +190,18 @@ export function PortsView() {
               <label className="mb-1 block font-mono text-[16px] uppercase tracking-[0.1em] text-subtle">
                 Via host
               </label>
-              <Select
-                value={selectedHost}
-                onValueChange={setHost}
-                options={hosts
-                  .filter((connection) => connection.status !== "offline")
-                  .map((connection) => ({
-                    value: connection.name,
-                    label: connection.name,
-                  }))}
-                label="Via host"
-                fullWidth
-                className="font-mono"
-                disabled={hosts.length === 0}
-              />
+              <div
+                className="flex h-10 items-center rounded-[8px] border border-border bg-surface px-3 font-mono text-[16px] text-text"
+                title={`${connectedHost.user}@${connectedHost.host}`}
+              >
+                <span className="truncate">{connectedHost.name}</span>
+              </div>
             </div>
             <div className="flex items-end">
               <Button
                 variant="primary"
                 size="sm"
                 onClick={createTunnel}
-                disabled={hosts.length === 0}
               >
                 <Plus className="h-4 w-4" />
                 Create tunnel
