@@ -193,7 +193,6 @@ await page
   .getByRole("button", { name: "Open terminal" })
   .click();
 await page.waitForTimeout(400);
-await page.getByRole("button", { name: "Show sidebar" }).click();
 await shot("01d-connected-sidebar");
 
 const title = await page.title();
@@ -204,7 +203,10 @@ const overflow = await page.evaluate(() => ({
   clientHeight: document.documentElement.clientHeight,
 }));
 
-await page.getByRole("button", { name: "SFTP", exact: true }).click();
+await page
+  .getByRole("group", { name: "Open host tabs" })
+  .getByRole("button", { name: "SFTP", exact: true })
+  .click();
 await shot("02-sftp-desktop-only");
 await page.keyboard.press("Meta+k");
 await page.getByRole("combobox", { name: "Search commands" }).fill("project");
@@ -224,8 +226,6 @@ await page.screenshot({ path: `${outDir}/02f-terminal-midnight.png`, fullPage: f
 await page.getByRole("button", { name: /Shachi Dark/ }).click();
 await page.waitForTimeout(160);
 await page.getByRole("button", { name: "Close details panel" }).click();
-await settle();
-await page.getByRole("button", { name: "Show sidebar" }).click();
 await settle();
 
 await page.getByRole("button", { name: "Databases", exact: true }).click();
@@ -261,8 +261,11 @@ await page.getByRole("button", { name: "Appearance", exact: true }).click();
 await page.getByRole("button", { name: /light/i }).click();
 await shot("10-settings-light");
 
-await page.getByRole("button", { name: "Back to app menu" }).click();
-await page.getByRole("navigation", { name: "Main" }).waitFor();
+await page
+  .getByRole("navigation", { name: "Main" })
+  .getByRole("button", { name: /^Hosts/ })
+  .click();
+await page.getByRole("heading", { name: "Hosts" }).first().waitFor();
 await shot("11-connections-light");
 
 await page.getByRole("button", { name: "New tab" }).click();

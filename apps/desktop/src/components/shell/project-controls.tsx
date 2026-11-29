@@ -53,7 +53,7 @@ export function ProjectSwitcher() {
           type="button"
           aria-label={`Switch project, current project ${currentProject.name}`}
           title="Switch project"
-          className="flex h-9 items-center gap-2 rounded-[10px] bg-surface/60 px-2 text-left transition-colors hover:bg-surface focus-visible:bg-surface-hover data-[state=open]:bg-surface-hover"
+          className="flex h-9 shrink-0 items-center gap-2 rounded-[10px] bg-surface/60 px-2 text-left transition-colors hover:bg-surface focus-visible:bg-surface-hover data-[state=open]:bg-surface-hover"
         >
           <Image
             src="/shachi-orca.png"

@@ -22,6 +22,35 @@ export type Section =
   | "known-hosts"
   | "settings";
 
+export type HostTab = Extract<
+  Section,
+  | "explorer"
+  | "terminal"
+  | "sftp"
+  | "docker"
+  | "kubernetes"
+  | "monitoring"
+  | "ports"
+>;
+
+const HOST_TAB_SET = new Set<Section>([
+  "explorer",
+  "terminal",
+  "sftp",
+  "docker",
+  "kubernetes",
+  "monitoring",
+  "ports",
+]);
+
+export function isHostTab(section: Section): section is HostTab {
+  return HOST_TAB_SET.has(section);
+}
+
+function withHostTab(tabs: HostTab[], tab: HostTab) {
+  return tabs.includes(tab) ? tabs : [...tabs, tab];
+}
+
 export type Theme = "dark" | "light";
 
 export type SettingsSection =
@@ -91,16 +120,13 @@ interface ShellState {
   setActiveConnectionId: (id: string) => void;
   sftpHostId: string | null;
   setSftpHostId: (id: string | null) => void;
-  sftpTabOpen: boolean;
-  closeSftpTab: () => void;
-  projectTabOpen: boolean;
-  openProjectTab: () => void;
-  closeProjectTab: () => void;
+  hostTabs: HostTab[];
+  openHostTab: (tab: HostTab) => void;
+  closeHostTab: (tab: HostTab) => void;
   connectTo: (id: string) => void;
   openFiles: () => void;
   openSftp: (hostId?: string) => void;
   openTerminal: () => void;
-  closeTerminalTab: () => void;
   disconnectRemote: () => void;
   openRemoteFile: () => void;
   settingsSection: SettingsSection;
@@ -116,6 +142,10 @@ interface ShellState {
 export const useShellStore = create<ShellState>((set, get) => ({
   section: "connections",
   setSection: (section) => {
+    if (!isHostTab(section)) {
+      set({ section });
+      return;
+    }
     if (section === "explorer") {
       get().openFiles();
       return;
@@ -128,7 +158,7 @@ export const useShellStore = create<ShellState>((set, get) => ({
       get().openTerminal();
       return;
     }
-    set({ section, sidebarOpen: true });
+    get().openHostTab(section);
   },
 
   motionEnabled: true,
@@ -217,101 +247,79 @@ export const useShellStore = create<ShellState>((set, get) => ({
   activeConnectionId: "",
   setActiveConnectionId: (id) => set({ activeConnectionId: id }),
   sftpHostId: null as string | null,
-  sftpTabOpen: true,
-  projectTabOpen: false,
+  hostTabs: [],
   setSftpHostId: (sftpHostId) => set({ sftpHostId }),
-  openProjectTab: () => set({ projectTabOpen: true }),
-  closeProjectTab: () => {
-    const active = get().section === "explorer";
-    const sftpOpen = get().sftpTabOpen;
-    const terminalOpen = get().section === "terminal";
+  openHostTab: (tab) => {
+    const state = get();
+    if (!state.sftpHostId) return;
     set({
-      projectTabOpen: false,
-      ...(!sftpOpen && !terminalOpen ? { sftpHostId: null } : {}),
-      ...(active
-        ? sftpOpen
-          ? { section: "sftp", sidebarOpen: false, inspectorOpen: false }
-          : { section: "connections", sidebarOpen: true, inspectorOpen: false }
-        : {}),
+      hostTabs: withHostTab(state.hostTabs, tab),
+      section: tab,
+      inspectorOpen: false,
     });
   },
-  closeSftpTab: () => {
-    const active = get().section === "sftp";
-    const projectOpen = get().projectTabOpen;
-    const terminalOpen = get().section === "terminal";
-    set({
-      sftpTabOpen: false,
-      ...(!projectOpen && !terminalOpen ? { sftpHostId: null } : {}),
-      ...(active
-        ? projectOpen
-          ? { section: "explorer", sidebarOpen: false, inspectorOpen: false }
-          : { section: "connections", sidebarOpen: true, inspectorOpen: false }
-        : {}),
-    });
+  closeHostTab: (tab) => {
+    const state = get();
+    const index = state.hostTabs.indexOf(tab);
+    if (index === -1) return;
+    const hostTabs = state.hostTabs.filter((item) => item !== tab);
+    if (hostTabs.length === 0) {
+      set({
+        hostTabs,
+        section: "connections",
+        sftpHostId: null,
+        inspectorOpen: false,
+      });
+      return;
+    }
+    if (state.section !== tab) {
+      set({ hostTabs });
+      return;
+    }
+    const next = hostTabs[Math.min(index, hostTabs.length - 1)];
+    set({ hostTabs, section: next, inspectorOpen: false });
   },
   connectTo: (id) => {
     set({
       activeConnectionId: id,
       sftpHostId: id,
-      sftpTabOpen: true,
-      projectTabOpen: true,
+      hostTabs: ["explorer", "terminal", "sftp"],
       section: "terminal",
-      sidebarOpen: false,
       inspectorOpen: false,
     });
   },
   openFiles: () => {
-    set({
-      section: "explorer",
-      projectTabOpen: true,
-      sidebarOpen: false,
-      inspectorOpen: false,
-    });
+    get().openHostTab("explorer");
   },
   openSftp: (hostId) => {
+    const state = get();
+    const nextHostId = hostId ?? state.sftpHostId;
+    if (!nextHostId) return;
+    const switching =
+      hostId !== undefined && hostId !== state.sftpHostId;
     set({
-      ...(hostId
-        ? { activeConnectionId: hostId, sftpHostId: hostId, projectTabOpen: true }
-        : {}),
+      activeConnectionId: hostId ?? state.activeConnectionId,
+      sftpHostId: nextHostId,
+      hostTabs: switching
+        ? ["sftp"]
+        : withHostTab(state.hostTabs, "sftp"),
       section: "sftp",
-      sftpTabOpen: true,
-      sidebarOpen: false,
       inspectorOpen: false,
     });
   },
   openTerminal: () => {
-    set({
-      section: "terminal",
-      sidebarOpen: false,
-      inspectorOpen: false,
-    });
-  },
-  closeTerminalTab: () => {
-    const projectOpen = get().projectTabOpen;
-    const sftpOpen = get().sftpTabOpen;
-    set({
-      section: projectOpen ? "explorer" : sftpOpen ? "sftp" : "connections",
-      sidebarOpen: !projectOpen && !sftpOpen,
-      inspectorOpen: false,
-      ...(!projectOpen && !sftpOpen ? { sftpHostId: null } : {}),
-    });
+    get().openHostTab("terminal");
   },
   disconnectRemote: () =>
     set({
       section: "connections",
-      projectTabOpen: false,
-      sftpTabOpen: false,
+      hostTabs: [],
       sftpHostId: null,
-      sidebarOpen: true,
       inspectorOpen: false,
     }),
-  openRemoteFile: () =>
-    set({
-      section: "explorer",
-      projectTabOpen: true,
-      sidebarOpen: false,
-      inspectorOpen: false,
-    }),
+  openRemoteFile: () => {
+    get().openHostTab("explorer");
+  },
 
   settingsSection: "appearance",
   setSettingsSection: (section) => set({ settingsSection: section }),

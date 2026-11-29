@@ -44,6 +44,7 @@ export function TerminalPane({
 }) {
   const activeConnectionId = useShellStore((state) => state.activeConnectionId);
   const setSection = useShellStore((state) => state.setSection);
+  const closeHostTab = useShellStore((state) => state.closeHostTab);
   const hosts = useConnectionsStore((state) => state.hosts);
   const connectedHost = useConnectedHost();
   const connection =
@@ -134,7 +135,7 @@ export function TerminalPane({
                 {split ? "Close split" : "Split terminal"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setSection("connections")}>
+              <DropdownMenuItem onSelect={() => closeHostTab("terminal")}>
                 Close terminal
               </DropdownMenuItem>
             </DropdownMenuContent>

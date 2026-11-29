@@ -10,6 +10,8 @@ import {
   type BridgeSession,
 } from "./tauri-bridge";
 
+const MOD = process.platform === "darwin" ? "Meta" : "Control";
+
 const HOST = makeHost({
   id: "terminal-host",
   name: "terminal-host",
@@ -133,12 +135,6 @@ test.describe("SSH terminal", () => {
     await gotoHosts(page);
     await openTerminal(page);
     await expect(screen(page)).toContainText("Welcome");
-
-    await page.getByRole("button", { name: "Project", exact: true }).click();
-    await expect(
-      page.getByRole("button", { name: "Split terminal" }),
-    ).toBeVisible();
-    await expect(page.locator(".xterm").first()).toBeVisible();
 
     await page.getByRole("button", { name: "Split terminal" }).click();
     await expect(page.locator(".xterm")).toHaveCount(2);
@@ -288,35 +284,56 @@ test.describe("SSH terminal", () => {
     ).toHaveCount(0);
   });
 
-  test("navigating away closes the active PTY", async ({ page }) => {
+  test("switching host tabs keeps the PTY alive until its tab closes", async ({
+    page,
+  }) => {
     await installTauriBridge(page, { hosts: [HOST] });
     await gotoHosts(page);
     await openTerminal(page);
     const { id } = await latestSession(page);
     await expect(screen(page)).toContainText("Welcome");
 
-    await page.getByRole("button", { name: "Back to Hosts" }).click();
-    await expect(page.getByRole("heading", { name: "Hosts" }).first()).toBeVisible();
+    const projectTab = page
+      .getByRole("group", { name: "Open host tabs" })
+      .getByRole("button", { name: "Project", exact: true });
+    await projectTab.click();
+    await expect(projectTab).toHaveAttribute("aria-current", "page");
+    await page.waitForTimeout(250);
+    const closedWhileAway = (await bridgeCalls(page, "ssh_session_close")).some(
+      (call) => call.args.sessionId === id,
+    );
+    expect(closedWhileAway).toBe(false);
+
+    await page
+      .getByRole("button", { name: "terminal-host", exact: true })
+      .click();
+    await expect(page.locator(".xterm").first()).toBeVisible();
+    await expect(screen(page)).toContainText("Welcome");
+
+    await page
+      .getByRole("button", { name: "Close terminal-host terminal" })
+      .click();
     await expect
       .poll(async () => {
         const closed = await bridgeCalls(page, "ssh_session_close");
         return closed.some((call) => call.args.sessionId === id);
       })
       .toBe(true);
-    await expect(
-      page.getByRole("main").getByText("offline", { exact: true }).first(),
-    ).toBeVisible();
   });
 
-  test("shows an empty state when no host is selected", async ({ page }) => {
+  test("host tabs are unavailable until a host is connected", async ({
+    page,
+  }) => {
     await installTauriBridge(page, { hosts: [] });
     await gotoHosts(page);
 
-    await page.getByRole("button", { name: "New tab" }).click();
-    await page.getByRole("menuitem", { name: "SSH terminal" }).click();
-    await expect(page.getByText("No host selected")).toBeVisible();
-    await page.getByRole("button", { name: "Select host" }).click();
-    await expect(page.getByRole("heading", { name: "Hosts" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "New tab" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "SFTP", exact: true })).toHaveCount(
+      0,
+    );
+    await page.keyboard.press(`${MOD}+t`);
+    await expect(page.getByText("Connect to a host first")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hosts", exact: true })).toBeVisible();
   });
 
   test("the browser preview does not fake a terminal", async ({ page }) => {

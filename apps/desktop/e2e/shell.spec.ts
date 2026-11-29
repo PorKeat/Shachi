@@ -100,7 +100,6 @@ test.describe("app shell", () => {
       .getByRole("button", { name: "Open terminal" })
       .click();
     await expect(page.locator(".xterm")).toBeVisible();
-    await page.getByRole("button", { name: "Show sidebar" }).click();
     await expect(
       page.getByRole("button", { name: "Docker", exact: true }),
     ).toBeVisible();

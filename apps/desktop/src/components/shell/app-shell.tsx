@@ -7,6 +7,7 @@ import {
   useAppReducedMotion,
 } from "@/components/motion-preference";
 import { AppSidebar } from "@/components/shell/app-sidebar";
+import { TerminalPane } from "@/components/terminal-pane";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { Inspector } from "@/components/shell/inspector";
 import { TopBar } from "@/components/shell/top-bar";
@@ -26,47 +27,94 @@ import { WorkspaceView } from "@/features/workspace-view";
 import { useConnectedHost } from "@/hooks/use-connected-host";
 import { migrateLegacyStorage } from "@/lib/brand-storage";
 import { MOTION_EASE } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useLogsStore } from "@/stores/use-logs-store";
 import { useSnippetsStore } from "@/stores/use-snippets-store";
 import { useCapabilityStore } from "@/stores/use-capability-store";
-import { useShellStore } from "@/stores/use-shell-store";
+import {
+  isHostTab,
+  useShellStore,
+  type HostTab,
+} from "@/stores/use-shell-store";
 import { isNativeBackend } from "@/services/native-backend";
 import { listSshConfig } from "@/services/ssh-config";
 
 function MainArea() {
   const section = useShellStore((state) => state.section);
-  const activeConnectionId = useShellStore((state) => state.activeConnectionId);
+  const hostTabs = useShellStore((state) => state.hostTabs);
   const connectedHost = useConnectedHost();
-  const workspaceKey = connectedHost?.id ?? (activeConnectionId || "none");
   const reduceMotion = useAppReducedMotion();
+  const hostKey = connectedHost?.id ?? "none";
+  const activeHostTab = isHostTab(section) ? section : null;
+
+  function renderHostTab(tab: Exclude<HostTab, "terminal">) {
+    const key = `${tab}-${hostKey}`;
+    switch (tab) {
+      case "explorer":
+        return <WorkspaceView key={key} />;
+      case "sftp":
+        return <SftpView key={key} />;
+      case "docker":
+        return <DockerView key={key} />;
+      case "kubernetes":
+        return <KubernetesView key={key} />;
+      case "monitoring":
+        return <MonitoringView key={key} />;
+      case "ports":
+        return <PortsView key={key} />;
+    }
+  }
 
   return (
     <main className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-bg">
-      <motion.div
-        key={section}
-        initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={
-          reduceMotion ? { duration: 0 } : { duration: 0.2, ease: MOTION_EASE }
+      {hostTabs.map((tab) => {
+        if (tab === "terminal") {
+          return (
+            <div
+              key={`terminal-${hostKey}`}
+              hidden={section !== "terminal"}
+              aria-hidden={section !== "terminal"}
+              className={cn(
+                "h-full min-h-0",
+                section === "terminal" && "animate-pd-fade",
+              )}
+            >
+              <TerminalPane className="h-full" />
+            </div>
+          );
         }
-        className="flex h-full min-h-0 flex-col"
-      >
-        {(section === "explorer" || section === "terminal") && (
-          <WorkspaceView key={workspaceKey} />
-        )}
-        {section === "sftp" && <SftpView key={workspaceKey} />}
-        {section === "connections" && <ConnectionsView />}
-        {section === "databases" && <DatabaseView />}
-        {section === "docker" && <DockerView key={workspaceKey} />}
-        {section === "kubernetes" && <KubernetesView key={workspaceKey} />}
-        {section === "monitoring" && <MonitoringView />}
-        {section === "ports" && <PortsView />}
-        {section === "logs" && <LogsView />}
-        {section === "known-hosts" && <KnownHostsView />}
-        {section === "settings" && <SettingsView />}
-      </motion.div>
+        if (section !== tab) return null;
+        return (
+          <div
+            key={`${tab}-${hostKey}`}
+            className="animate-pd-fade h-full min-h-0"
+          >
+            {renderHostTab(tab)}
+          </div>
+        );
+      })}
+
+      {!activeHostTab && (
+        <motion.div
+          key={section}
+          initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={
+            reduceMotion
+              ? { duration: 0 }
+              : { duration: 0.2, ease: MOTION_EASE }
+          }
+          className="flex h-full min-h-0 flex-col"
+        >
+          {section === "connections" && <ConnectionsView />}
+          {section === "databases" && <DatabaseView />}
+          {section === "logs" && <LogsView />}
+          {section === "known-hosts" && <KnownHostsView />}
+          {section === "settings" && <SettingsView />}
+        </motion.div>
+      )}
     </main>
   );
 }
@@ -95,6 +143,7 @@ export function AppShell() {
   const toggleInspector = useShellStore((state) => state.toggleInspector);
   const toggleSidebar = useShellStore((state) => state.toggleSidebar);
   const openTerminal = useShellStore((state) => state.openTerminal);
+  const closeHostTab = useShellStore((state) => state.closeHostTab);
   const motionEnabled = useShellStore((state) => state.motionEnabled);
   const reduceMotion = Boolean(useReducedMotion()) || !motionEnabled;
 
@@ -169,11 +218,11 @@ export function AppShell() {
       docker?.status === "ready" &&
       !docker.capability.available
     ) {
-      setSection("connections");
+      closeHostTab("docker");
       toast({
         title: "Docker not available",
         description: connectedHost
-          ? `Docker is not installed on ${connectedHost.name}, so the page was closed.`
+          ? `Docker is not installed on ${connectedHost.name}, so the tab was closed.`
           : "Select a host first.",
         tone: "warning",
       });
@@ -183,16 +232,16 @@ export function AppShell() {
       kubernetes?.status === "ready" &&
       !kubernetes.capability.available
     ) {
-      setSection("connections");
+      closeHostTab("kubernetes");
       toast({
         title: "Kubernetes not available",
         description: connectedHost
-          ? `No Kubernetes context is available on ${connectedHost.name}, so the page was closed.`
+          ? `No Kubernetes context is available on ${connectedHost.name}, so the tab was closed.`
           : "Select a host first.",
         tone: "warning",
       });
     }
-  }, [connectedHost, docker, kubernetes, section, setSection]);
+  }, [closeHostTab, connectedHost, docker, kubernetes, section]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -213,6 +262,14 @@ export function AppShell() {
       }
       if (key === "t") {
         event.preventDefault();
+        if (!useShellStore.getState().sftpHostId) {
+          toast({
+            title: "Connect to a host first",
+            description: "The terminal opens inside a host workspace.",
+            tone: "info",
+          });
+          return;
+        }
         openTerminal();
       }
     }

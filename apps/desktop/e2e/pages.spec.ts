@@ -33,6 +33,11 @@ test.describe("logs and known hosts", () => {
     await expect(
       page.getByText("Session opened for tester@activity.example."),
     ).toBeVisible();
+    await expect(page.getByText("Session closed.")).toHaveCount(0);
+
+    await page
+      .getByRole("button", { name: "Close activity-host terminal" })
+      .click();
     await expect(page.getByText("Session closed.")).toBeVisible();
 
     await page.getByRole("button", { name: "Clear logs" }).click();

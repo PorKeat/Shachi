@@ -29,7 +29,6 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { useConnectedHost } from "@/hooks/use-connected-host";
-import { usePlatformShortcuts } from "@/hooks/use-platform-shortcuts";
 import { isNativeBackend } from "@/services/native-backend";
 
 import { useCapabilityStore } from "@/stores/use-capability-store";
@@ -57,15 +56,11 @@ const hostScopedNav = new Set<Section>([
 ]);
 
 function CommandPalettePanel({ onClose }: { onClose: () => void }) {
-  const { shortcut } = usePlatformShortcuts();
   const native = isNativeBackend();
   const [query, setQuery] = useState("");
   const setSection = useShellStore((state) => state.setSection);
   const openNewHost = useShellStore((state) => state.openNewHost);
   const connectTo = useShellStore((state) => state.connectTo);
-  const openTerminal = useShellStore((state) => state.openTerminal);
-  const openFiles = useShellStore((state) => state.openFiles);
-  const openSftp = useShellStore((state) => state.openSftp);
   const toggleTheme = useShellStore((state) => state.toggleTheme);
   const toggleInspector = useShellStore((state) => state.toggleInspector);
   const connectedHost = useConnectedHost();
@@ -113,32 +108,7 @@ function CommandPalettePanel({ onClose }: { onClose: () => void }) {
       return true;
     });
 
-    const workspaceActions: PaletteCommand[] = connectedHost
-      ? [
-          {
-            id: "action-terminal",
-            label: "Open terminal",
-            group: "This host",
-            hint: shortcut("T"),
-            icon: SquareTerminal,
-            run: () => openTerminal(),
-          },
-          {
-            id: "action-project",
-            label: "Open project workspace",
-            group: "This host",
-            icon: FolderOpen,
-            run: () => openFiles(),
-          },
-          {
-            id: "action-sftp",
-            label: "Open SFTP",
-            group: "This host",
-            icon: FolderSync,
-            run: () => openSftp(),
-          },
-        ]
-      : [];
+
 
     return [
       ...visibleNav.map((item) => ({
@@ -149,7 +119,6 @@ function CommandPalettePanel({ onClose }: { onClose: () => void }) {
         keywords: item.id,
         run: () => setSection(item.id),
       })),
-      ...workspaceActions,
       ...hosts.map((connection) => ({
         id: `connect-${connection.id}`,
         label: `Connect to ${connection.name}`,
@@ -194,12 +163,8 @@ function CommandPalettePanel({ onClose }: { onClose: () => void }) {
     connectTo,
     hosts,
     native,
-    openFiles,
     openNewHost,
-    openSftp,
-    openTerminal,
     setSection,
-    shortcut,
     toggleInspector,
     toggleTheme,
   ]);

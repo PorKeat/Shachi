@@ -59,7 +59,6 @@ test.describe("connected host focus", () => {
       .getByRole("button", { name: "Open terminal" })
       .click();
     await expect(page.locator(".xterm")).toBeVisible();
-    await page.getByRole("button", { name: "Show sidebar" }).click();
 
     await expect(
       page.getByRole("button", { name: "Disconnect from session-host" }),
@@ -147,7 +146,6 @@ test.describe("connected host focus", () => {
       .getByRole("button", { name: "Open terminal" })
       .click();
     await expect(page.locator(".xterm")).toBeVisible();
-    await page.getByRole("button", { name: "Show sidebar" }).click();
     await expect(
       page.getByRole("button", { name: "Monitoring", exact: true }),
     ).toBeVisible();

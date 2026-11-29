@@ -23,6 +23,7 @@ Coverage:
 - PTY cleanup when navigating away or closing a split
 - Docker/Kubernetes capability loading, success, failure, caching, nav gating
 - Connected-host sidebar focus, host-scoped page pinning, and disconnect teardown
+- Stable workspace tabs, background terminal sessions, sidebar toggling, and settings navigation
 - Snippet add/copy/search/persistence/delete and empty states
 - Empty notifications, command-palette host search and infrastructure filtering
 - Browser-preview honesty: no fake terminal when the native backend is absent

@@ -395,6 +395,9 @@ function AboutSettings() {
 
 export function SettingsView() {
   const section = useShellStore((state) => state.settingsSection);
+  const setSettingsSection = useShellStore(
+    (state) => state.setSettingsSection,
+  );
   const reduceMotion = useAppReducedMotion();
   const current = settingsNav.find((item) => item.id === section) ?? settingsNav[0];
 
@@ -403,35 +406,76 @@ export function SettingsView() {
       <PageHeader
         title="Settings"
         description="Appearance, terminal, security, and app behavior."
-        actions={
-          <Badge variant="outline">Auto-save</Badge>
-        }
+        actions={<Badge variant="outline">Auto-save</Badge>}
       />
-      <div className="pd-scroll min-w-0 flex-1 p-5">
-        <motion.div
-          key={section}
-          initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={
-            reduceMotion
-              ? { duration: 0 }
-              : { duration: 0.2, ease: MOTION_EASE }
-          }
-          className="mx-auto max-w-[860px]"
+      <div className="flex min-h-0 flex-1">
+        <nav
+          aria-label="Settings"
+          className="pd-scroll w-[220px] shrink-0 p-3"
         >
-          <div className="mb-4">
-            <h2 className="text-[18px] font-semibold leading-6 tracking-[-0.01em] text-text">
-              {current.label}
-            </h2>
-            <p className="mt-1 text-[16px] text-subtle">{current.description}</p>
+          <div className="space-y-0.5 rounded-[12px] bg-surface/50 p-2">
+            {settingsNav.map((item) => {
+              const Icon = item.icon;
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSettingsSection(item.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "group relative flex h-10 w-full items-center gap-3 rounded-[8px] px-3 text-left text-[16px] transition-colors",
+                    active
+                      ? "bg-accent/[0.08] text-text"
+                      : "text-muted hover:bg-surface-hover/60 hover:text-text",
+                  )}
+                >
+                  {active && (
+                    <span className="absolute top-1/2 left-1 h-4 w-[2px] -translate-y-1/2 rounded-full bg-accent" />
+                  )}
+                  <Icon
+                    className={cn(
+                      "h-[18px] w-[18px] shrink-0",
+                      active
+                        ? "text-accent"
+                        : "text-subtle group-hover:text-text",
+                    )}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
           </div>
-          {section === "appearance" && <AppearanceSettings />}
-          {section === "terminal" && <TerminalSettings />}
-          {section === "security" && <SecuritySettings />}
-          {section === "keybindings" && <KeybindingSettings />}
-          {section === "updates" && <UpdatesSettings />}
-          {section === "about" && <AboutSettings />}
-        </motion.div>
+        </nav>
+
+        <div className="pd-scroll min-w-0 flex-1 p-5">
+          <motion.div
+            key={section}
+            initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { duration: 0.2, ease: MOTION_EASE }
+            }
+            className="mx-auto max-w-[860px]"
+          >
+            <div className="mb-4">
+              <h2 className="text-[18px] font-semibold leading-6 tracking-[-0.01em] text-text">
+                {current.label}
+              </h2>
+              <p className="mt-1 text-[16px] text-subtle">
+                {current.description}
+              </p>
+            </div>
+            {section === "appearance" && <AppearanceSettings />}
+            {section === "terminal" && <TerminalSettings />}
+            {section === "security" && <SecuritySettings />}
+            {section === "keybindings" && <KeybindingSettings />}
+            {section === "updates" && <UpdatesSettings />}
+            {section === "about" && <AboutSettings />}
+          </motion.div>
+        </div>
       </div>
     </div>
   );

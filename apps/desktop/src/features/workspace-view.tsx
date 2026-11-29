@@ -32,7 +32,6 @@ import { toast } from "@/lib/toast";
 type BottomPanel = "terminal" | "logs";
 
 export function WorkspaceView() {
-  const section = useShellStore((state) => state.section);
   const connection = useConnectedHost();
   const disconnectHost = useDisconnectHost();
   const openSftp = useShellStore((state) => state.openSftp);
@@ -48,10 +47,6 @@ export function WorkspaceView() {
   const content = fileHostId === connection?.id ? fileContent : "";
   const loading = fileHostId === connection?.id ? fileLoading : false;
   const error = fileHostId === connection?.id ? fileError : "";
-
-  if (section === "terminal") {
-    return <TerminalPane className="h-full" minimal />;
-  }
 
   if (!connection) {
     return (

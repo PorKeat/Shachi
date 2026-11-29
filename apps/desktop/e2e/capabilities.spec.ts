@@ -85,7 +85,6 @@ test.describe("host capability probes", () => {
       .getByRole("button", { name: "Open terminal" })
       .click();
     await expect(page.locator(".xterm")).toBeVisible();
-    await page.getByRole("button", { name: "Show sidebar" }).click();
     await expect(
       page.getByRole("button", { name: "Docker", exact: true }),
     ).toBeVisible();
@@ -188,7 +187,6 @@ test.describe("host capability probes", () => {
       .getByRole("button", { name: "Open terminal" })
       .click();
     await expect(page.locator(".xterm")).toBeVisible();
-    await page.getByRole("button", { name: "Show sidebar" }).click();
 
     const checkingDocker = page.getByRole("button", {
       name: "Docker, checking availability",

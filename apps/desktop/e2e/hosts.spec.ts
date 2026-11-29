@@ -193,7 +193,7 @@ test.describe("hosts workspace", () => {
     await quickConnect.fill("ssh dev@quick.example -p 2222");
     await submit.click();
     await expect(page.locator(".xterm")).toBeVisible();
-    expect((await bridgeCalls(page, "ssh_session_open")).length).toBe(2);
+    expect((await bridgeCalls(page, "ssh_session_open")).length).toBe(1);
     expect((await hostState(page))?.state.hosts).toHaveLength(1);
 
     await page.getByRole("button", { name: "Back to Hosts" }).click();

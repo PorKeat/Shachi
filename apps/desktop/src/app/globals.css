@@ -244,6 +244,17 @@
     overscroll-behavior: contain;
   }
 
+  .pd-scroll-x {
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .pd-scroll-x::-webkit-scrollbar {
+    display: none;
+  }
+
   .pd-skeleton {
     position: relative;
     overflow: hidden;

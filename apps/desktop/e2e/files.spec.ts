@@ -75,15 +75,16 @@ test.describe("remote files and workspace tabs", () => {
       .getByRole("button", { name: "Open terminal" })
       .click();
     await expect(page.locator(".xterm")).toBeVisible();
-    const projectTab = page.getByRole("button", {
+    const tabStrip = page.getByRole("group", { name: "Open host tabs" });
+    const projectTab = tabStrip.getByRole("button", {
       name: "Project",
       exact: true,
     });
-    const terminalTab = page.getByRole("button", {
+    const terminalTab = tabStrip.getByRole("button", {
       name: "remote-files-host",
       exact: true,
     });
-    const sftpTab = page.getByRole("button", { name: "SFTP", exact: true });
+    const sftpTab = tabStrip.getByRole("button", { name: "SFTP", exact: true });
     await expect(projectTab).toBeVisible();
     await expect(terminalTab).toBeVisible();
     await expect(sftpTab).toBeVisible();
@@ -114,7 +115,7 @@ test.describe("remote files and workspace tabs", () => {
     ).toBeVisible();
     await expect(page.getByText("README.md", { exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Disconnect" }).click();
+    await page.getByRole("button", { name: "Disconnect", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Hosts" })).toBeVisible();
     await expect(projectTab).toHaveCount(0);
     await expect(sftpTab).toHaveCount(0);
@@ -152,7 +153,6 @@ test.describe("workspace lifecycle", () => {
       .click();
     await expect(page.locator(".xterm")).toBeVisible();
 
-    await page.getByRole("button", { name: "Show sidebar" }).click();
     await expect(
       page.getByRole("button", { name: "Port forwarding", exact: true }),
     ).toBeVisible();

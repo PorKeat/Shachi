@@ -12,7 +12,8 @@ Run an interactive shell on the remote server without leaving the app.
 - xterm.js terminal emulation with bounded scrollback.
 - Base64-encoded PTY chunks over Tauri events; binary channels are the next optimization.
 - Interactive password and keyboard-interactive prompts through the PTY.
-- One PTY per terminal pane; sessions close on pane unmount and app exit.
+- One PTY per terminal pane; sessions close when the terminal tab closes, the pane unmounts, or the app exits.
+- Switching to another workspace tab keeps the terminal mounted and its PTY alive.
 - A maximum of 12 concurrent sessions.
 
 ## Rules
@@ -28,7 +29,7 @@ Run an interactive shell on the remote server without leaving the app.
 
 The desktop terminal runs xterm.js 6 in the webview. Each pane owns a PTY created by `portable-pty` and runs system OpenSSH with `-tt`, `StrictHostKeyChecking=yes`, a connect timeout, and server-alive probes. Keystrokes, pastes, and resize events are sent to the PTY; output returns as base64-encoded chunks on the `ssh-session-data` event and is written to xterm as raw bytes.
 
-Unknown host keys are rejected; host keys must already exist in OpenSSH `known_hosts`. Password prompts are handled inside the PTY. Closing a pane or exiting the app kills its PTY. Terminal sessions are not yet multiplexed over a shared SSH connection; output still crosses the event bridge as base64 JSON, and explicit flow control is not implemented yet. Scrollback is capped at 5,000 lines per pane.
+Unknown host keys are rejected; host keys must already exist in OpenSSH `known_hosts`. Password prompts are handled inside the PTY. Closing the terminal tab, closing a terminal pane, or exiting the app kills its PTY. Switching workspace tabs does not. Terminal sessions are not yet multiplexed over a shared SSH connection; output still crosses the event bridge as base64 JSON, and explicit flow control is not implemented yet. Scrollback is capped at 5,000 lines per pane.
 
 ## Related
 

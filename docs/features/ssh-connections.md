@@ -9,11 +9,15 @@ Securely connect to remote Linux servers and keep sessions healthy.
 - SSH host-key verification.
 - Connection status and automatic reconnection with backoff.
 - Connecting opens Project, Terminal, and SFTP workspace tabs in that order.
-- Disconnect closes all remote workspace tabs and returns to Hosts.
-- The sidebar pins the connected host in a compact host card with its OS mark, address, latency, and disconnect action.
-- Host-scoped navigation is grouped under **This host** and is hidden until a workspace is connected. Docker and Kubernetes only appear when that host supports them.
-- Host-scoped pages (Docker, Kubernetes, Monitoring, Port forwarding) stay pinned to the connected host even if another host is selected in the browser.
-- Host-scoped pages and command-palette entries are hidden when no host is connected.
+- Connecting keeps the sidebar open and pins the host in a compact card with its OS mark, address, latency, and disconnect action.
+- Host features open in a dedicated workspace tab bar below the top bar: Project, Terminal, SFTP, Monitoring, Docker, Kubernetes, and Port forwarding. Each tab can be closed independently.
+- The sidebar stays stable while switching features. It groups every host feature under **This host** and app-level pages under **General**.
+- The sidebar can be collapsed independently of the workspace tabs.
+- Docker and Kubernetes only appear when the connected host supports them.
+- Terminal sessions stay mounted while another workspace tab is active, and close when the terminal tab closes.
+- Disconnect closes every host tab, clears the workspace host, and returns to Hosts.
+- Host-scoped tabs, sidebar entries, and command-palette entries are hidden when no host is connected.
+- Settings opens inside the main area with its own secondary navigation instead of replacing the sidebar.
 - Connection timeout and session management.
 - Host profiles start empty; no seeded fixture hosts are loaded.
 - Profiles created in the app persist locally and are rehydrated on launch.
