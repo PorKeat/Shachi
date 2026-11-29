@@ -169,6 +169,11 @@ export interface E2EScenario {
     message?: string;
     delayMs?: number;
   };
+  passwordVerification?: {
+    ok: boolean;
+    message?: string;
+    delayMs?: number;
+  };
   session?: {
     welcome?: string;
     authFailure?: string;
@@ -553,7 +558,10 @@ export async function installTauriBridge(
         }
 
         if (command === "ssh_test_connection") {
-          const verification = config.verification ?? { ok: true };
+          const request = args.request as { password?: string };
+          const verification = request.password
+            ? (config.passwordVerification ?? { ok: true })
+            : (config.verification ?? { ok: true });
           await sleep(verification.delayMs ?? 10);
           if (!verification.ok) {
             return {

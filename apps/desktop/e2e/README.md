@@ -20,6 +20,7 @@ Coverage:
 - SSH config alias/user/port repair for passwordless key auth
 - Offline hosts, verification success/failure, unsupported protocols
 - Terminal output, input, resize, split panes, maximize, copy, clear, reconnect
+- Password-gated terminal authentication and host-key confirmation before the terminal
 - Immediate-exit and authentication-failure paths, host status integrity
 - PTY cleanup when navigating away or closing a split
 - Docker/Kubernetes capability loading, success, failure, caching, nav gating

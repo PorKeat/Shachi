@@ -270,8 +270,8 @@ export function ConnectDialog({
               {error}
             </p>
             <p className="mt-2 text-[16px] leading-6 text-subtle">
-              Verification uses batch mode with keys or the SSH agent. Password
-              prompts are handled in the terminal.
+              Verification uses batch mode with keys or the SSH agent. If the
+              host requires a password, Shachi asks before opening the terminal.
             </p>
           </div>
         )}

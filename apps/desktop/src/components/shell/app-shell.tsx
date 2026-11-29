@@ -173,6 +173,12 @@ export function AppShell() {
             (entry) =>
               entry.hostName === host.host && entry.port === host.port,
           );
+          const byNameAddress =
+            byName &&
+            byName.hostName === host.host &&
+            byName.port === host.port
+              ? byName
+              : undefined;
           // Alias-named profiles always defer to the SSH config. Imported
           // profiles can also be matched by their HostName when the profile
           // name differs from the alias.
@@ -180,7 +186,7 @@ export function AppShell() {
             ? byName ??
               byAliasHost ??
               (byAddress.length === 1 ? byAddress[0] : undefined)
-            : byAliasHost;
+            : byAliasHost ?? byNameAddress;
           if (!match) continue;
           // An explicit user overrides ~/.ssh/config. Keep alias hosts aligned
           // with the config user and port so IdentityFile and IdentitiesOnly

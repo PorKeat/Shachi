@@ -1,3 +1,4 @@
+pub mod askpass;
 pub mod openssh;
 
 use async_trait::async_trait;
@@ -36,6 +37,8 @@ pub enum SshTransportError {
     Timeout,
     #[error("SSH process failed: {0}")]
     Io(#[from] std::io::Error),
+    #[error("SSH askpass failed: {0}")]
+    Askpass(String),
 }
 
 #[async_trait]

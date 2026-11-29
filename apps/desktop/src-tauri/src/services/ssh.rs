@@ -3,13 +3,15 @@ use serde::{Deserialize, Serialize};
 use crate::security::validation;
 use crate::transport::{openssh::OpenSshTransport, SshProbeOutput, SshTarget, SshTransport};
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SshTestRequest {
     pub host: String,
     pub port: u16,
     pub user: String,
     pub timeout_secs: Option<u64>,
+    #[serde(default)]
+    pub password: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -42,10 +44,16 @@ pub async fn test_connection(request: SshTestRequest) -> Result<SshTestResult, S
         timeout_secs: request.timeout_secs.unwrap_or(8).clamp(3, 30),
     };
 
-    let output = OpenSshTransport
-        .probe(&target)
-        .await
-        .map_err(|error| error.to_string())?;
+    let output = match request.password.filter(|password| !password.is_empty()) {
+        Some(password) => OpenSshTransport
+            .probe_with_password(&target, &password)
+            .await
+            .map_err(|error| error.to_string())?,
+        None => OpenSshTransport
+            .probe(&target)
+            .await
+            .map_err(|error| error.to_string())?,
+    };
 
     Ok(output.into())
 }

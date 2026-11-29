@@ -129,7 +129,7 @@ test.describe("hosts workspace", () => {
     await dialog.getByRole("button", { name: "Cancel" }).click();
   });
 
-  test("verification reports success and failure without gating the terminal", async ({
+  test("verification reports failure and stops at the authentication gate", async ({
     page,
   }) => {
     const host = makeHost({
@@ -151,12 +151,16 @@ test.describe("hosts workspace", () => {
       "Permission denied (publickey).",
     );
     await expect(dialog).toContainText(
-      "Password prompts are handled in the terminal.",
+      "If the host requires a password, Shachi asks before opening the terminal.",
     );
     const openTerminal = dialog.getByRole("button", { name: "Open terminal" });
     await expect(openTerminal).toBeEnabled();
     await openTerminal.click();
-    await expect(page.locator(".xterm")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Could not authenticate" }),
+    ).toBeVisible();
+    await expect(page.getByText("Permission denied (publickey).").first()).toBeVisible();
+    await expect(page.locator(".xterm")).toHaveCount(0);
   });
 
   test("quick connect creates one reusable profile and rejects bad commands", async ({
@@ -349,7 +353,7 @@ test.describe("hosts workspace", () => {
     });
   });
 
-  test("syncs an alias-named quick profile from the SSH config", async ({
+  test("syncs an alias-named IP profile from the SSH config", async ({
     page,
   }) => {
     await installTauriBridge(page, {
@@ -357,7 +361,7 @@ test.describe("hosts workspace", () => {
         makeHost({
           id: "quick-alias-host",
           name: "production-drive",
-          host: "production-drive",
+          host: "10.1.0.24",
           user: "alexkgm",
           tags: ["quick"],
         }),

@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
 use crate::security::validation;
+use crate::transport::askpass::{self, AskpassFile};
 
 pub const SESSION_DATA_EVENT: &str = "ssh-session-data";
 pub const SESSION_EXIT_EVENT: &str = "ssh-session-exit";
@@ -23,7 +24,7 @@ const MAX_ROWS: u16 = 300;
 const READ_CHUNK: usize = 8192;
 const WAIT_INTERVAL: Duration = Duration::from_millis(250);
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SshSessionRequest {
     pub session_id: String,
@@ -32,6 +33,8 @@ pub struct SshSessionRequest {
     pub user: String,
     pub cols: u16,
     pub rows: u16,
+    #[serde(default)]
+    pub password: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -54,6 +57,7 @@ struct SshSession {
     writer: Mutex<Box<dyn Write + Send>>,
     master: Mutex<Box<dyn MasterPty + Send>>,
     child: Mutex<Box<dyn Child + Send + Sync>>,
+    _askpass: Option<AskpassFile>,
 }
 
 impl SshSession {
@@ -118,6 +122,20 @@ pub fn open<R: tauri::Runtime>(
     let mut command = CommandBuilder::new("ssh");
     command.args(ssh_args(&request));
     command.env("TERM", "xterm-256color");
+    let askpass = match request
+        .password
+        .as_deref()
+        .filter(|password| !password.is_empty())
+    {
+        Some(password) => {
+            let askpass = AskpassFile::create()?;
+            command.env("SSH_ASKPASS", askpass.path());
+            command.env("SSH_ASKPASS_REQUIRE", "force");
+            command.env(askpass::PASSWORD_ENV, password);
+            Some(askpass)
+        }
+        None => None,
+    };
 
     let child = pair
         .slave
@@ -138,6 +156,7 @@ pub fn open<R: tauri::Runtime>(
         writer: Mutex::new(writer),
         master: Mutex::new(pair.master),
         child: Mutex::new(child),
+        _askpass: askpass,
     });
 
     sessions.insert(request.session_id.clone(), Arc::clone(&session));
@@ -351,6 +370,7 @@ mod tests {
             user: "deploy".to_string(),
             cols: 120,
             rows: 40,
+            password: None,
         }
     }
 
@@ -375,6 +395,14 @@ mod tests {
         assert!(args.contains(&"2222".to_string()));
         assert!(args.contains(&"deploy@10.24.8.14".to_string()));
         assert!(args.contains(&"-tt".to_string()));
+    }
+
+    #[test]
+    fn password_is_never_put_in_ssh_arguments() {
+        let mut request = request();
+        request.password = Some("secret-value".to_string());
+        let args = ssh_args(&request).join(" ");
+        assert!(!args.contains("secret-value"));
     }
 
     #[test]

@@ -321,6 +321,97 @@ test.describe("SSH terminal", () => {
       .toBe(true);
   });
 
+  test("asks for a password before opening a password-protected host", async ({
+    page,
+  }) => {
+    await installTauriBridge(page, {
+      hosts: [HOST],
+      verification: {
+        ok: false,
+        message: "Permission denied (publickey,password).",
+      },
+      passwordVerification: { ok: true },
+    });
+    await gotoHosts(page);
+    await page.getByRole("button", { name: "Connect to terminal-host" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Open terminal" })
+      .click();
+
+    await expect(
+      page.getByRole("heading", { name: "Password required" }),
+    ).toBeVisible();
+    await expect(page.locator(".xterm")).toHaveCount(0);
+    await page.getByLabel("Password").fill("secret");
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+
+    await expect(page.locator(".xterm").first()).toBeVisible();
+    await expect(screen(page)).toContainText("Welcome");
+    const opened = (await bridgeCalls(page, "ssh_session_open")).at(-1);
+    expect((opened?.args.request as { password?: string }).password).toBe(
+      "secret",
+    );
+  });
+
+  test("keeps the password page when the password is rejected", async ({
+    page,
+  }) => {
+    await installTauriBridge(page, {
+      hosts: [HOST],
+      verification: {
+        ok: false,
+        message: "Permission denied (publickey,password).",
+      },
+      passwordVerification: {
+        ok: false,
+        message: "Permission denied (password).",
+      },
+    });
+    await gotoHosts(page);
+    await page.getByRole("button", { name: "Connect to terminal-host" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Open terminal" })
+      .click();
+
+    await expect(
+      page.getByRole("heading", { name: "Password required" }),
+    ).toBeVisible();
+    await page.getByLabel("Password").fill("wrong");
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    await expect(page.getByText("Permission denied (password).")).toBeVisible();
+    await expect(page.locator(".xterm")).toHaveCount(0);
+    expect(await bridgeCalls(page, "ssh_session_open")).toHaveLength(0);
+  });
+
+  test("shows host key confirmation before opening the terminal", async ({
+    page,
+  }) => {
+    await installTauriBridge(page, {
+      hosts: [HOST],
+      verification: {
+        ok: false,
+        message: "Host key verification failed.",
+      },
+    });
+    await gotoHosts(page);
+    await page.getByRole("button", { name: "Connect to terminal-host" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Open terminal" })
+      .click();
+
+    await expect(
+      page.getByRole("heading", { name: "Host key confirmation required" }),
+    ).toBeVisible();
+    await expect(page.locator(".xterm")).toHaveCount(0);
+    await page.getByRole("button", { name: "Open Known Hosts" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Known Hosts" }),
+    ).toBeVisible();
+  });
+
   test("host tabs are unavailable until a host is connected", async ({
     page,
   }) => {

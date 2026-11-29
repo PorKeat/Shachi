@@ -363,6 +363,56 @@ fn session_lifecycle_transfers_io_resizes_and_closes() {
 }
 
 #[test]
+fn password_auth_uses_askpass_without_argument_leaks() {
+    let _guard = test_guard();
+    let harness = test_app();
+    let mut events = Events::new(listen_session_events(&harness.app));
+
+    let probe = expect_ok(
+        invoke(
+            &harness,
+            "ssh_test_connection",
+            json!({
+                "request": {
+                    "host": "password.local",
+                    "port": 22,
+                    "user": "tester",
+                    "timeoutSecs": 3,
+                    "password": "secret"
+                }
+            }),
+        ),
+        "password probe",
+    );
+    assert_eq!(probe["ok"], true, "password probe failed: {probe:?}");
+
+    let id = "e2e-password-auth";
+    expect_ok(
+        invoke(
+            &harness,
+            "ssh_session_open",
+            json!({
+                "request": {
+                    "sessionId": id,
+                    "host": "password.local",
+                    "port": 22,
+                    "user": "tester",
+                    "cols": 100,
+                    "rows": 30,
+                    "password": "secret"
+                }
+            }),
+        ),
+        "open password session",
+    );
+    let output = events.wait_data(id, "password accepted", TIMEOUT);
+    assert!(
+        !output.contains("secret"),
+        "password leaked into PTY output: {output:?}"
+    );
+}
+
+#[test]
 fn invalid_targets_sessions_and_inputs_are_rejected() {
     let _guard = test_guard();
     let harness = test_app();
@@ -663,6 +713,21 @@ esac
 case "$*" in
   *__PD_DOCKER__*)
     printf '__PD_DOCKER__\nDocker version 27.5.1, build e2e\n__PD_KUBECTL__\nClient Version: v1.31.2\n__PD_CONTEXT__\ne2e-context\n__PD_NAMESPACE__\ne2e-namespace\n'
+    exit 0
+    ;;
+esac
+case "$*" in
+  *password.local*)
+    if [ -z "$SSH_ASKPASS" ]; then
+      printf 'askpass missing\n' >&2
+      exit 255
+    fi
+    answer=$("$SSH_ASKPASS")
+    if [ "$answer" != "secret" ]; then
+      printf 'askpass mismatch\n' >&2
+      exit 255
+    fi
+    printf 'password accepted\n'
     exit 0
     ;;
 esac

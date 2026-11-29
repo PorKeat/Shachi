@@ -25,6 +25,15 @@ Run an interactive shell on the remote server without leaving the app.
 - Clean up the PTY and shell when a tab closes.
 - Surface disconnects and offer reconnection with backoff.
 
+## Connection gate
+
+Before a terminal session opens, Shachi checks key/agent access with a batch-mode preflight.
+
+- If key authentication succeeds, the terminal opens normally.
+- If the host allows password authentication, a password page appears before the terminal. The password is validated first, then passed to OpenSSH through a temporary `SSH_ASKPASS` helper; it never appears in SSH arguments or terminal output and is not persisted.
+- If the host key is unknown or changed, a host key confirmation page appears instead of dropping into a raw terminal prompt.
+- Other authentication failures show an actionable error page with retry.
+
 ## Current implementation
 
 The desktop terminal runs xterm.js 6 in the webview. Each pane owns a PTY created by `portable-pty` and runs system OpenSSH with `-tt`, `StrictHostKeyChecking=yes`, a connect timeout, and server-alive probes. Keystrokes, pastes, and resize events are sent to the PTY; output returns as base64-encoded chunks on the `ssh-session-data` event and is written to xterm as raw bytes.
