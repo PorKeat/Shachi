@@ -18,46 +18,6 @@ export const logLines: LogLine[] = [
   { time: "09:42:35.770", level: "DEBUG", source: "db", message: "query plan cached for 5m" },
 ];
 
-export type ContainerStatus = "running" | "exited" | "restarting";
-
-export interface Container {
-  id: string;
-  name: string;
-  image: string;
-  status: ContainerStatus;
-  cpu: number;
-  memory: string;
-  ports: string;
-  uptime: string;
-}
-
-export const containers: Container[] = [
-  { id: "c1", name: "api", image: "ghcr.io/shachi/api:1.8.4", status: "running", cpu: 12, memory: "412 MB", ports: "8080→8080", uptime: "3 days" },
-  { id: "c2", name: "worker", image: "ghcr.io/shachi/worker:1.8.4", status: "running", cpu: 34, memory: "1.2 GB", ports: "—", uptime: "3 days" },
-  { id: "c3", name: "redis", image: "redis:7.4-alpine", status: "running", cpu: 2, memory: "86 MB", ports: "6379→6379", uptime: "12 days" },
-  { id: "c4", name: "nginx", image: "nginx:1.27-alpine", status: "running", cpu: 1, memory: "24 MB", ports: "80→80, 443→443", uptime: "12 days" },
-  { id: "c5", name: "migrate", image: "ghcr.io/shachi/api:1.8.3", status: "exited", cpu: 0, memory: "0 B", ports: "—", uptime: "3 days ago" },
-];
-
-export const images = [
-  { repository: "ghcr.io/shachi/api", tag: "1.8.4", size: "184 MB", created: "2 days ago" },
-  { repository: "ghcr.io/shachi/worker", tag: "1.8.4", size: "176 MB", created: "2 days ago" },
-  { repository: "redis", tag: "7.4-alpine", size: "41 MB", created: "2 weeks ago" },
-  { repository: "nginx", tag: "1.27-alpine", size: "52 MB", created: "3 weeks ago" },
-];
-
-export const volumes = [
-  { name: "app_data", driver: "local", size: "2.4 GB", mount: "/var/lib/shachi" },
-  { name: "postgres_data", driver: "local", size: "18.1 GB", mount: "/var/lib/postgresql/data" },
-  { name: "redis_data", driver: "local", size: "128 MB", mount: "/data" },
-];
-
-export const networks = [
-  { name: "bridge", driver: "bridge", scope: "local", containers: "4" },
-  { name: "host", driver: "host", scope: "local", containers: "0" },
-  { name: "shachi", driver: "bridge", scope: "local", containers: "4" },
-];
-
 export type PodStatus = "Running" | "Pending" | "CrashLoopBackOff";
 
 export interface Pod {

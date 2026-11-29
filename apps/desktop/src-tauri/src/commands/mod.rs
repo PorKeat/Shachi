@@ -1,5 +1,6 @@
 pub mod app;
 pub mod databases;
+pub mod docker;
 pub mod known_hosts;
 pub mod monitoring;
 pub mod remote_files;

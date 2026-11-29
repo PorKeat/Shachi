@@ -11,6 +11,11 @@ pub fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builde
         .invoke_handler(tauri::generate_handler![
             commands::app::backend_info,
             commands::databases::ssh_database_scan,
+            commands::docker::docker_snapshot,
+            commands::docker::docker_container_action,
+            commands::docker::docker_run_container,
+            commands::docker::docker_pull_image,
+            commands::docker::docker_container_logs,
             commands::known_hosts::known_hosts_list,
             commands::monitoring::ssh_monitor_snapshot,
             commands::ssh_config::ssh_config_list,

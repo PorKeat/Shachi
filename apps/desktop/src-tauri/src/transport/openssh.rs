@@ -162,7 +162,7 @@ fn map_spawn_error(error: std::io::Error) -> SshTransportError {
 
 fn bounded_stdout(bytes: &[u8]) -> String {
     let text = String::from_utf8_lossy(bytes);
-    text.chars().take(16_384).collect()
+    text.chars().take(262_144).collect()
 }
 
 fn bounded_stderr(bytes: &[u8]) -> String {

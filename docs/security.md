@@ -36,6 +36,7 @@ Security is implemented from the beginning, not added later. The rules below app
 - Use fixed command templates and validated structured arguments.
 - Do not concatenate untrusted input into shell strings.
 - Validate operation parameters in Rust before building a command.
+- Docker actions validate container names, image references, and port mappings, then shell-quote each argument before passing it to OpenSSH.
 - Require confirmation for destructive operations.
 - Use least-privilege permissions.
 - Do not install agents, daemons, helper services, or persistent scripts on remote hosts.

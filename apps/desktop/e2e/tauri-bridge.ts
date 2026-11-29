@@ -62,6 +62,50 @@ export interface E2EDiscoveredSshKey {
   keyType: string;
 }
 
+export interface E2EDockerContainer {
+  id: string;
+  name: string;
+  image: string;
+  status: string;
+  cpu: number;
+  memory: string;
+  ports: string;
+  uptime: string;
+}
+
+export interface E2EDockerImage {
+  repository: string;
+  tag: string;
+  size: string;
+  created: string;
+}
+
+export interface E2EDockerVolume {
+  name: string;
+  driver: string;
+  size: string;
+  mount: string;
+}
+
+export interface E2EDockerNetwork {
+  name: string;
+  driver: string;
+  scope: string;
+  containers: number;
+}
+
+export interface E2EDockerSnapshot {
+  containers: E2EDockerContainer[];
+  images: E2EDockerImage[];
+  volumes: E2EDockerVolume[];
+  networks: E2EDockerNetwork[];
+}
+
+export interface E2EDockerLogLine {
+  time: string;
+  message: string;
+}
+
 export interface E2ERemoteFile {
   name: string;
   path: string;
@@ -173,6 +217,16 @@ export interface E2EScenario {
     error?: string;
     keyType?: string;
   };
+  docker?: E2EDockerSnapshot;
+  dockerError?: string;
+  dockerDelayMs?: number;
+  dockerLogs?: Record<string, E2EDockerLogLine[]>;
+  dockerActionError?: string;
+  dockerRun?: {
+    containerId?: string;
+    error?: string;
+  };
+  dockerPullError?: string;
   remoteFiles?: Record<string, E2ERemoteListing>;
   localFiles?: E2ERemoteListing;
   remoteFileContent?: Record<
@@ -589,6 +643,79 @@ export async function installTauriBridge(
           return {
             path: request.path,
             keyType: config.sshKeyWrite?.keyType ?? "OpenSSH",
+          };
+        }
+
+        if (command === "docker_snapshot") {
+          await sleep(config.dockerDelayMs ?? 15);
+          if (config.dockerError) throw new Error(config.dockerError);
+          return {
+            containers: config.docker?.containers ?? [],
+            images: config.docker?.images ?? [],
+            volumes: config.docker?.volumes ?? [],
+            networks: config.docker?.networks ?? [],
+            durationMs: 12,
+          };
+        }
+
+        if (command === "docker_container_action") {
+          if (config.dockerActionError) {
+            throw new Error(config.dockerActionError);
+          }
+          const request = args.request as {
+            containerId: string;
+            action: string;
+          };
+          const container = config.docker?.containers.find(
+            (item) => item.id === request.containerId,
+          );
+          if (container) {
+            container.status =
+              request.action === "stop"
+                ? "exited"
+                : request.action === "start" || request.action === "unpause"
+                  ? "running"
+                  : container.status;
+          }
+          return {
+            message: `${request.action} ${container?.name ?? request.containerId}`,
+          };
+        }
+
+        if (command === "docker_run_container") {
+          if (config.dockerRun?.error) throw new Error(config.dockerRun.error);
+          const request = args.request as {
+            name: string;
+            image: string;
+            ports: string;
+          };
+          const containerId = config.dockerRun?.containerId ?? "run-e2e";
+          config.docker?.containers.unshift({
+            id: containerId,
+            name: request.name,
+            image: request.image,
+            status: "running",
+            cpu: 0,
+            memory: "0 B",
+            ports: request.ports || "—",
+            uptime: "now",
+          });
+          return {
+            containerId,
+            message: `Started ${request.name} from ${request.image}.`,
+          };
+        }
+
+        if (command === "docker_pull_image") {
+          if (config.dockerPullError) throw new Error(config.dockerPullError);
+          const request = args.request as { image: string };
+          return { message: `Pulled ${request.image}` };
+        }
+
+        if (command === "docker_container_logs") {
+          const request = args.request as { containerId: string };
+          return {
+            lines: config.dockerLogs?.[request.containerId] ?? [],
           };
         }
 

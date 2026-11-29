@@ -34,18 +34,18 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { Status, connectionTone } from "@/components/ui/status";
 import { useConnectedHost } from "@/hooks/use-connected-host";
 import { copyText } from "@/lib/clipboard";
 import { OsIcon } from "@/components/ui/os-icon";
 import { formatLastUsed } from "@/lib/format";
 import { MOTION_EASE } from "@/lib/motion";
-import { containers, pods } from "@/lib/mock-data";
+import { pods } from "@/lib/mock-data";
 import { terminalThemes, type TerminalTheme } from "@/lib/terminal-themes";
 import { cn } from "@/lib/utils";
 import { useCapabilityStore } from "@/stores/use-capability-store";
 import { useConnectionsStore } from "@/stores/use-connections-store";
+import { useDockerStore } from "@/stores/use-docker-store";
 import { useShellStore } from "@/stores/use-shell-store";
 import { useSnippetsStore } from "@/stores/use-snippets-store";
 import { toast } from "@/lib/toast";
@@ -74,37 +74,6 @@ function DetailRow({ label, value }: { label: string; value: ReactNode }) {
       <span className="min-w-0 truncate text-right font-mono text-[16px] text-muted">
         {value}
       </span>
-    </div>
-  );
-}
-
-function MetricBar({
-  label,
-  value,
-  tone = "accent",
-}: {
-  label: string;
-  value: number;
-  tone?: "accent" | "warning" | "danger" | "success";
-}) {
-  const colors = {
-    accent: "bg-accent",
-    warning: "bg-warning",
-    danger: "bg-danger",
-    success: "bg-success",
-  };
-  return (
-    <div className="py-1">
-      <div className="mb-1 flex items-center justify-between text-[16px]">
-        <span className="text-subtle">{label}</span>
-        <span className="font-mono text-muted">{value}%</span>
-      </div>
-      <Progress
-        value={value}
-        aria-label={label}
-        className="h-1"
-        indicatorClassName={colors[tone]}
-      />
     </div>
   );
 }
@@ -340,7 +309,13 @@ function DockerInspector() {
   );
   const docker =
     probe?.docker.status === "ready" ? probe.docker.capability : undefined;
-  const container = containers.find((item) => item.id === selectedContainerId);
+  const snapshot = useDockerStore(
+    (state) => state.hosts[connectedHostId]?.snapshot,
+  );
+  const containers = snapshot?.containers ?? [];
+  const container =
+    containers.find((item) => item.id === selectedContainerId) ?? containers[0];
+
   return (
     <>
       <Section label="Docker host">
@@ -365,27 +340,34 @@ function DockerInspector() {
           <div className="rounded-[8px] bg-surface-raised p-2">
             <div className="font-mono text-[16px] text-subtle">running</div>
             <div className="mt-0.5 text-[18px] font-medium text-text">
-              {containers.filter((item) => item.status === "running").length}
+              {snapshot
+                ? containers.filter((item) => item.status === "running").length
+                : "—"}
             </div>
           </div>
           <div className="rounded-[8px] bg-surface-raised p-2">
             <div className="font-mono text-[16px] text-subtle">images</div>
-            <div className="mt-0.5 text-[18px] font-medium text-text">4</div>
+            <div className="mt-0.5 text-[18px] font-medium text-text">
+              {snapshot ? snapshot.images.length : "—"}
+            </div>
           </div>
         </div>
       </Section>
       <Section label="Selected container">
-        <DetailRow label="Name" value={container?.name ?? "—"} />
-        <DetailRow label="Image" value={container?.image ?? "—"} />
-        <DetailRow label="Status" value={container?.status ?? "—"} />
-        <DetailRow label="CPU" value={`${container?.cpu ?? 0}%`} />
-        <DetailRow label="Memory" value={container?.memory ?? "—"} />
-        <DetailRow label="Ports" value={container?.ports ?? "—"} />
-      </Section>
-      <Section label="Host resources">
-        <MetricBar label="CPU" value={42} />
-        <MetricBar label="Memory" value={68} tone="warning" />
-        <MetricBar label="Disk" value={54} />
+        {container ? (
+          <>
+            <DetailRow label="Name" value={container.name} />
+            <DetailRow label="Image" value={container.image} />
+            <DetailRow label="Status" value={container.status} />
+            <DetailRow label="CPU" value={`${container.cpu}%`} />
+            <DetailRow label="Memory" value={container.memory} />
+            <DetailRow label="Ports" value={container.ports} />
+          </>
+        ) : (
+          <p className="text-[16px] leading-6 text-subtle">
+            {snapshot ? "No container selected." : "Reading Docker data…"}
+          </p>
+        )}
       </Section>
     </>
   );
