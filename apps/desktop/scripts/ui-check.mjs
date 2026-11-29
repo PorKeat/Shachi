@@ -228,13 +228,19 @@ await page.waitForTimeout(150);
 await page.keyboard.press("Enter");
 await shot("05-docker-dark");
 
-await page.getByRole("button", { name: "Kubernetes", exact: true }).click();
+await page.keyboard.press("Meta+k");
+await page.getByRole("combobox", { name: "Search commands" }).fill("kubernetes");
+await page.keyboard.press("Enter");
 await shot("06-kubernetes-dark");
 
-await page.getByRole("button", { name: "Monitoring", exact: true }).click();
+await page.keyboard.press("Meta+k");
+await page.getByRole("combobox", { name: "Search commands" }).fill("monitoring");
+await page.keyboard.press("Enter");
 await shot("07-monitoring-dark");
 
-await page.getByRole("button", { name: "Port forwarding", exact: true }).click();
+await page.keyboard.press("Meta+k");
+await page.getByRole("combobox", { name: "Search commands" }).fill("port forwarding");
+await page.keyboard.press("Enter");
 await shot("08-ports-dark");
 
 await page.getByRole("button", { name: "Settings", exact: true }).click();

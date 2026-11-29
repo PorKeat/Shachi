@@ -73,11 +73,23 @@ test.describe("host capability probes", () => {
       .toBe("ubuntu");
     await expect(
       page.getByRole("button", { name: "Docker", exact: true }),
+    ).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Connect to cap-host" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Open terminal" })
+      .click();
+    await expect(page.locator(".xterm")).toBeVisible();
+    await page.getByRole("button", { name: "Show sidebar" }).click();
+    await expect(
+      page.getByRole("button", { name: "Docker", exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Kubernetes", exact: true }),
     ).toBeVisible();
 
+    await page.getByRole("button", { name: "Back to Hosts" }).click();
     await openInspector(page);
     await expect(page.getByText("27.5.1")).toBeVisible();
     await expect(page.getByText("v1.31.2")).toBeVisible();
@@ -154,10 +166,17 @@ test.describe("host capability probes", () => {
   test("shows checking state before the probe resolves", async ({ page }) => {
     await installTauriBridge(page, {
       hosts: [HOST],
-      capabilityDelayMs: 2_500,
+      capabilityDelayMs: 6_000,
       capabilities: { "cap.example": AVAILABLE },
     });
     await gotoHosts(page);
+    await page.getByRole("button", { name: "Connect to cap-host" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Open terminal" })
+      .click();
+    await expect(page.locator(".xterm")).toBeVisible();
+    await page.getByRole("button", { name: "Show sidebar" }).click();
 
     const checkingDocker = page.getByRole("button", {
       name: "Docker, checking availability",
@@ -170,7 +189,7 @@ test.describe("host capability probes", () => {
 
     await expect(
       page.getByRole("button", { name: "Docker", exact: true }),
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: 10_000 });
   });
 
   test("a failed probe does not prevent opening a terminal", async ({ page }) => {

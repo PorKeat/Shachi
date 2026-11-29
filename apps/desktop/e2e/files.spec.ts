@@ -118,5 +118,56 @@ test.describe("remote files and workspace tabs", () => {
     await expect(page.getByRole("heading", { name: "Hosts" })).toBeVisible();
     await expect(projectTab).toHaveCount(0);
     await expect(sftpTab).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Monitoring", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Port forwarding", exact: true }),
+    ).toHaveCount(0);
+  });
+});
+
+test.describe("workspace lifecycle", () => {
+  test("infrastructure navigation only exists while a workspace is connected", async ({
+    page,
+  }) => {
+    await installTauriBridge(page, {
+      hosts: [HOST],
+      remoteFiles: {
+        "": { path: ROOT, files: [] },
+        [`${ROOT}/src`]: { path: `${ROOT}/src`, files: [] },
+      },
+    });
+    await gotoHosts(page);
+    await expect(
+      page.getByRole("button", { name: "Port forwarding", exact: true }),
+    ).toHaveCount(0);
+
+    await page
+      .getByRole("button", { name: "Connect to remote-files-host" })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Open terminal" })
+      .click();
+    await expect(page.locator(".xterm")).toBeVisible();
+
+    await page.getByRole("button", { name: "Show sidebar" }).click();
+    await expect(
+      page.getByRole("button", { name: "Port forwarding", exact: true }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Close SFTP" }).click();
+    await page.getByRole("button", { name: "Close Project" }).click();
+    await page
+      .getByRole("button", { name: "Close remote-files-host terminal" })
+      .click();
+    await expect(page.getByRole("heading", { name: "Hosts" })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Port forwarding", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Monitoring", exact: true }),
+    ).toHaveCount(0);
   });
 });

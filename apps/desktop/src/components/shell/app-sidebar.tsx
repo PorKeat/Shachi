@@ -45,6 +45,7 @@ export function AppSidebar() {
   const settingsSection = useShellStore((state) => state.settingsSection);
   const setSettingsSection = useShellStore((state) => state.setSettingsSection);
   const activeConnectionId = useShellStore((state) => state.activeConnectionId);
+  const sftpHostId = useShellStore((state) => state.sftpHostId);
   const hosts = useConnectionsStore((state) => state.hosts);
   const activeHost = hosts.find((host) => host.id === activeConnectionId);
   const docker = useCapabilityStore(
@@ -65,6 +66,10 @@ export function AppSidebar() {
   const workspaceItems = workspaceNav.filter(
     (item) => native || item.id !== "known-hosts",
   );
+  const infrastructureVisible =
+    activeHost !== undefined &&
+    sftpHostId !== null &&
+    section !== "connections";
 
   const infrastructureNav: SidebarNavItem[] = [
     { id: "ports", label: "Port forwarding", icon: ArrowLeftRight },
@@ -262,23 +267,25 @@ export function AppSidebar() {
                     </div>
                   </div>
 
-                  <div
-                    className="mt-5"
-                    role="group"
-                    aria-labelledby="infrastructure-nav-label"
-                  >
+                  {infrastructureVisible && (
                     <div
-                      id="infrastructure-nav-label"
-                      className="mb-1.5 flex items-center gap-2 px-3"
+                      className="mt-5"
+                      role="group"
+                      aria-labelledby="infrastructure-nav-label"
                     >
-                      <span className="font-mono text-[16px] font-medium tracking-[0.12em] text-subtle uppercase">
-                        Infrastructure
-                      </span>
+                      <div
+                        id="infrastructure-nav-label"
+                        className="mb-1.5 flex items-center gap-2 px-3"
+                      >
+                        <span className="font-mono text-[16px] font-medium tracking-[0.12em] text-subtle uppercase">
+                          Infrastructure
+                        </span>
+                      </div>
+                      <div className="space-y-0.5">
+                        {infrastructureNav.map(renderNavItem)}
+                      </div>
                     </div>
-                    <div className="space-y-0.5">
-                      {infrastructureNav.map(renderNavItem)}
-                    </div>
-                  </div>
+                  )}
                 </nav>
 
                 <div className="p-3">

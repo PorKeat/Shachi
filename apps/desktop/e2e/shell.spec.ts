@@ -92,6 +92,17 @@ test.describe("app shell", () => {
     await waitForBridgeCommand(page, "ssh_probe_capabilities");
     await expect(
       page.getByRole("button", { name: "Docker", exact: true }),
+    ).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Connect to shell-host" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Open terminal" })
+      .click();
+    await expect(page.locator(".xterm")).toBeVisible();
+    await page.getByRole("button", { name: "Show sidebar" }).click();
+    await expect(
+      page.getByRole("button", { name: "Docker", exact: true }),
     ).toBeVisible();
 
     await page.keyboard.press(`${MOD}+k`);

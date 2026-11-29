@@ -45,10 +45,13 @@ import { cn } from "@/lib/utils";
 import { useConnectionsStore } from "@/stores/use-connections-store";
 import { useShellStore, type Section } from "@/stores/use-shell-store";
 
-const tabs: Array<{ id: Section; label: string; icon: typeof FolderOpen }> = [
-  { id: "explorer", label: "Project", icon: FolderOpen },
-  { id: "sftp", label: "SFTP", icon: FolderSync },
-];
+interface WorkspaceTab {
+  id: Section;
+  label: string;
+  icon: typeof FolderOpen;
+  closeLabel: string;
+  onClose: () => void;
+}
 
 export function TopBar() {
   const section = useShellStore((state) => state.section);
@@ -74,6 +77,35 @@ export function TopBar() {
   const terminalOpen = section === "terminal";
   const focusMode =
     section === "explorer" || section === "sftp" || section === "terminal";
+  const workspaceTabs: WorkspaceTab[] = [
+    projectTabOpen
+      ? {
+          id: "explorer",
+          label: "Project",
+          icon: FolderOpen,
+          closeLabel: "Close Project",
+          onClose: closeProjectTab,
+        }
+      : null,
+    terminalOpen
+      ? {
+          id: "terminal",
+          label: activeHost?.name ?? "SSH Terminal",
+          icon: SquareTerminal,
+          closeLabel: `Close ${activeHost?.name ?? "SSH"} terminal`,
+          onClose: closeTerminalTab,
+        }
+      : null,
+    sftpTabOpen
+      ? {
+          id: "sftp",
+          label: "SFTP",
+          icon: FolderSync,
+          closeLabel: "Close SFTP",
+          onClose: closeSftpTab,
+        }
+      : null,
+  ].filter((tab): tab is WorkspaceTab => tab !== null);
 
   return (
     <>
@@ -113,70 +145,60 @@ export function TopBar() {
 
         <div className="flex shrink-0 items-center gap-1">
           <LayoutGroup id="topbar-tabs">
-          <AnimatePresence initial={false}>
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = section === tab.id;
-              const closeable = tab.id === "sftp" || tab.id === "explorer";
-              if (closeable && !sftpTabOpen) return null;
-              if (tab.id === "explorer" && !projectTabOpen) return null;
-              return (
-                <motion.div
-                  key={tab.id}
-                  layout
-                  initial={reduceMotion ? false : { opacity: 0, scale: 0.98 }}
-                  animate={{
-                    opacity: 1,
-                    scale: 1,
-                    paddingLeft: active ? 8 : 0,
-                    paddingRight: active ? 8 : 0,
-                  }}
-                  exit={
-                    reduceMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, scale: 0.98 }
-                  }
-                  transition={
-                    reduceMotion
-                      ? { duration: 0 }
-                      : { duration: 0.18, ease: MOTION_EASE }
-                  }
-                  className={cn(
-                    "group relative flex h-9 items-center rounded-[10px] transition-colors",
-                    tab.id === "explorer" ? "order-1" : "order-3",
-                    active
-                      ? "text-text"
-                      : "bg-surface/60 text-muted hover:bg-surface hover:text-text",
-                  )}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="topbar-active-tab"
-                      className="absolute inset-0 rounded-[10px] bg-surface-raised"
-                      transition={
-                        reduceMotion ? { duration: 0 } : MOTION_SPRING
-                      }
-                    />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setSection(tab.id)}
-                    aria-current={active ? "page" : undefined}
+            <AnimatePresence initial={false}>
+              {workspaceTabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = section === tab.id;
+                return (
+                  <motion.div
+                    key={tab.id}
+                    layout
+                    initial={reduceMotion ? false : { opacity: 0, scale: 0.98 }}
+                    animate={{
+                      opacity: 1,
+                      scale: 1,
+                      paddingLeft: active ? 8 : 0,
+                      paddingRight: active ? 8 : 0,
+                    }}
+                    exit={
+                      reduceMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, scale: 0.98 }
+                    }
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { duration: 0.18, ease: MOTION_EASE }
+                    }
                     className={cn(
-                      "relative z-10 flex h-full items-center gap-2 pl-3 text-[16px] font-medium",
-                      closeable ? "pr-1" : "pr-3",
+                      "group relative flex h-9 items-center rounded-[10px] transition-colors",
+                      active
+                        ? "text-text"
+                        : "bg-surface/60 text-muted hover:bg-surface hover:text-text",
                     )}
                   >
-                    <Icon className="h-4 w-4" />
-                    {tab.label}
-                  </button>
-                  {closeable && (
+                    {active && (
+                      <motion.span
+                        layoutId="topbar-active-tab"
+                        className="absolute inset-0 rounded-[10px] bg-surface-raised"
+                        transition={
+                          reduceMotion ? { duration: 0 } : MOTION_SPRING
+                        }
+                      />
+                    )}
                     <button
                       type="button"
-                      onClick={() =>
-                        tab.id === "sftp" ? closeSftpTab() : closeProjectTab()
-                      }
-                      aria-label={`Close ${tab.label}`}
+                      onClick={() => setSection(tab.id)}
+                      aria-current={active ? "page" : undefined}
+                      className="relative z-10 flex h-full items-center gap-2 pr-1 pl-3 text-[16px] font-medium"
+                    >
+                      <Icon className="h-4 w-4" />
+                      <span className="max-w-[200px] truncate">{tab.label}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={tab.onClose}
+                      aria-label={tab.closeLabel}
                       className={cn(
                         "relative z-10 mr-1.5 flex h-6 w-6 items-center justify-center rounded-[6px] transition-colors hover:bg-surface-hover hover:text-text",
                         active ? "text-muted" : "text-subtle",
@@ -184,62 +206,10 @@ export function TopBar() {
                     >
                       <X className="h-4 w-4" />
                     </button>
-                  )}
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
-
-          <AnimatePresence initial={false}>
-            {terminalOpen && (
-              <motion.div
-                key="terminal-tab"
-                layout
-                initial={reduceMotion ? false : { opacity: 0, scale: 0.98 }}
-                animate={{
-                  opacity: 1,
-                  scale: 1,
-                  paddingLeft: 8,
-                  paddingRight: 8,
-                }}
-                exit={
-                  reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }
-                }
-                transition={
-                  reduceMotion
-                    ? { duration: 0 }
-                    : { duration: 0.18, ease: MOTION_EASE }
-                }
-                className="relative order-2 flex h-9 items-center rounded-[10px] text-text"
-              >
-                <motion.span
-                  layoutId="topbar-active-tab"
-                  className="absolute inset-0 rounded-[10px] bg-surface-raised"
-                  transition={reduceMotion ? { duration: 0 } : MOTION_SPRING}
-                />
-                <button
-                  type="button"
-                  onClick={() => setSection("terminal")}
-                  aria-current="page"
-                  className="relative z-10 flex h-full items-center gap-2 pl-3 pr-1 text-[16px] font-medium"
-                >
-                  <SquareTerminal className="h-4 w-4" />
-                  <span className="max-w-[200px] truncate">
-                    {activeHost?.name ?? "SSH Terminal"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={closeTerminalTab}
-                  aria-label={`Close ${activeHost?.name ?? "SSH"} terminal`}
-                  className="relative z-10 mr-1.5 flex h-6 w-6 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-surface-hover hover:text-text"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
           </LayoutGroup>
 
           <motion.div
@@ -249,7 +219,7 @@ export function TopBar() {
                 ? { duration: 0 }
                 : { duration: 0.18, ease: MOTION_EASE }
             }
-            className="order-4 flex items-center"
+            className="flex items-center"
           >
             <div className="mx-1 h-6 w-px bg-border-strong" />
 

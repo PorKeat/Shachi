@@ -224,8 +224,10 @@ export const useShellStore = create<ShellState>((set, get) => ({
   closeProjectTab: () => {
     const active = get().section === "explorer";
     const sftpOpen = get().sftpTabOpen;
+    const terminalOpen = get().section === "terminal";
     set({
       projectTabOpen: false,
+      ...(!sftpOpen && !terminalOpen ? { sftpHostId: null } : {}),
       ...(active
         ? sftpOpen
           ? { section: "sftp", sidebarOpen: false, inspectorOpen: false }
@@ -236,8 +238,10 @@ export const useShellStore = create<ShellState>((set, get) => ({
   closeSftpTab: () => {
     const active = get().section === "sftp";
     const projectOpen = get().projectTabOpen;
+    const terminalOpen = get().section === "terminal";
     set({
       sftpTabOpen: false,
+      ...(!projectOpen && !terminalOpen ? { sftpHostId: null } : {}),
       ...(active
         ? projectOpen
           ? { section: "explorer", sidebarOpen: false, inspectorOpen: false }
@@ -289,6 +293,7 @@ export const useShellStore = create<ShellState>((set, get) => ({
       section: projectOpen ? "explorer" : sftpOpen ? "sftp" : "connections",
       sidebarOpen: !projectOpen && !sftpOpen,
       inspectorOpen: false,
+      ...(!projectOpen && !sftpOpen ? { sftpHostId: null } : {}),
     });
   },
   disconnectRemote: () =>

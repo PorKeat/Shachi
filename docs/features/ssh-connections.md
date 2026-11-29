@@ -10,6 +10,7 @@ Securely connect to remote Linux servers and keep sessions healthy.
 - Connection status and automatic reconnection with backoff.
 - Connecting opens Project, Terminal, and SFTP workspace tabs in that order.
 - Disconnect closes all remote workspace tabs and returns to Hosts.
+- Infrastructure navigation is hidden until a workspace is open and disappears when every workspace tab is closed.
 - Connection timeout and session management.
 - Host profiles start empty; no seeded fixture hosts are loaded.
 - Profiles created in the app persist locally and are rehydrated on launch.
