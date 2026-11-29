@@ -1,14 +1,17 @@
 use std::{
     env,
-    fs::{self, File},
-    io::Read,
+    fs::{self, File, OpenOptions},
+    io::{Read, Write},
     path::{Path, PathBuf},
 };
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+use crate::{security::validation, transport::expand_identity_file};
 
 const MAX_ENTRIES: usize = 256;
 const HEADER_BYTES: u64 = 2_048;
+const MAX_KEY_BYTES: usize = 128 * 1024;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -23,6 +26,21 @@ pub struct DiscoveredSshKey {
 pub struct SshKeyDiscoveryResult {
     pub directory: String,
     pub keys: Vec<DiscoveredSshKey>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WriteSshKeyRequest {
+    pub path: String,
+    #[serde(default)]
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WrittenSshKey {
+    pub path: String,
+    pub key_type: String,
 }
 
 pub fn discover_ssh_keys() -> Result<SshKeyDiscoveryResult, String> {
@@ -105,21 +123,126 @@ fn read_private_key_type(path: &Path) -> Option<String> {
     let mut bytes = Vec::new();
     file.take(HEADER_BYTES).read_to_end(&mut bytes).ok()?;
     let text = String::from_utf8_lossy(&bytes);
-    let header = text.lines().next()?.trim();
-    let header = header.strip_prefix("-----BEGIN ")?.strip_suffix("-----")?;
-    let label = header.strip_suffix("PRIVATE KEY")?.trim();
+    let header = text.lines().find(|line| !line.trim().is_empty())?;
+    private_key_label(header.trim()).map(key_type_label)
+}
 
-    Some(
-        match label {
-            "OPENSSH" => "OpenSSH",
-            "RSA" => "RSA",
-            "EC" => "ECDSA",
-            "DSA" => "DSA",
-            "" | "ENCRYPTED" | "SSH2 ENCRYPTED" => "PKCS#8",
-            other => other,
+fn private_key_label(header: &str) -> Option<&str> {
+    let header = header.strip_prefix("-----BEGIN ")?.strip_suffix("-----")?;
+    header.strip_suffix("PRIVATE KEY").map(str::trim)
+}
+
+fn key_type_label(label: &str) -> String {
+    match label {
+        "OPENSSH" => "OpenSSH",
+        "RSA" => "RSA",
+        "EC" => "ECDSA",
+        "DSA" => "DSA",
+        "" | "ENCRYPTED" | "SSH2 ENCRYPTED" => "PKCS#8",
+        other => other,
+    }
+    .to_string()
+}
+
+pub fn write_ssh_key(request: WriteSshKeyRequest) -> Result<WrittenSshKey, String> {
+    let requested_path = request.path.trim();
+    validation::validate_identity_file(Some(requested_path))?;
+    if requested_path.is_empty() {
+        return Err("Key path is required.".to_string());
+    }
+
+    let content = request.content.trim();
+    if content.is_empty() {
+        return Err("Paste a private key first.".to_string());
+    }
+    if content.len() > MAX_KEY_BYTES {
+        return Err("Pasted key is too large.".to_string());
+    }
+    if content.contains('\0') {
+        return Err("Pasted key contains unsupported characters.".to_string());
+    }
+    let normalized = content.replace("\r\n", "\n");
+    let first = normalized
+        .lines()
+        .find(|line| !line.trim().is_empty())
+        .map(str::trim)
+        .ok_or_else(|| "Paste a private key first.".to_string())?;
+    let last = normalized
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .map(str::trim)
+        .ok_or_else(|| "Paste a private key first.".to_string())?;
+    let begin_label = first
+        .strip_prefix("-----BEGIN ")
+        .and_then(|line| line.strip_suffix("-----"))
+        .ok_or_else(|| "Pasted text is not a private key.".to_string())?;
+    let end_label = last
+        .strip_prefix("-----END ")
+        .and_then(|line| line.strip_suffix("-----"))
+        .ok_or_else(|| "Pasted text is not a complete private key.".to_string())?;
+    if begin_label != end_label || !begin_label.ends_with("PRIVATE KEY") {
+        return Err("Pasted text is not a complete private key.".to_string());
+    }
+    if normalized.matches("-----BEGIN ").count() != 1
+        || normalized.matches("-----END ").count() != 1
+    {
+        return Err("Paste exactly one private key.".to_string());
+    }
+
+    let key_type = key_type_label(
+        begin_label
+            .strip_suffix("PRIVATE KEY")
+            .unwrap_or_default()
+            .trim(),
+    );
+    let path = PathBuf::from(expand_identity_file(requested_path));
+    let parent = path
+        .parent()
+        .ok_or_else(|| "Choose a file path for the key.".to_string())?;
+    if !parent.is_dir() {
+        return Err("The key folder does not exist.".to_string());
+    }
+
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
+            format!("A file already exists at {requested_path}.")
+        } else {
+            format!("Could not create the key file: {error}")
         }
-        .to_string(),
-    )
+    })?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Err(error) = file.set_permissions(fs::Permissions::from_mode(0o600)) {
+            drop(file);
+            let _ = fs::remove_file(&path);
+            return Err(format!("Could not secure the key file: {error}"));
+        }
+    }
+
+    if let Err(error) = file
+        .write_all(normalized.as_bytes())
+        .and_then(|_| file.write_all(b"\n"))
+        .and_then(|_| file.sync_all())
+    {
+        drop(file);
+        let _ = fs::remove_file(&path);
+        return Err(format!("Could not write the key file: {error}"));
+    }
+
+    Ok(WrittenSshKey {
+        path: requested_path.to_string(),
+        key_type,
+    })
 }
 
 #[cfg(test)]
@@ -150,6 +273,58 @@ mod tests {
         assert_eq!(result.keys[0].key_type, "RSA");
         assert_eq!(result.keys[1].name, "id_ed25519");
         assert_eq!(result.keys[1].key_type, "OpenSSH");
+    }
+
+    #[test]
+    fn writes_pasted_private_keys_as_new_files() {
+        let home = tempfile::tempdir().unwrap();
+        let path = home.path().join("pasted_key");
+        let content = "-----BEGIN OPENSSH PRIVATE KEY-----\nZmFrZS1rZXktZGF0YQ==\n-----END OPENSSH PRIVATE KEY-----";
+        let written = write_ssh_key(WriteSshKeyRequest {
+            path: path.display().to_string(),
+            content: content.to_string(),
+        })
+        .unwrap();
+
+        assert_eq!(written.key_type, "OpenSSH");
+        assert_eq!(written.path, path.display().to_string());
+        let saved = fs::read_to_string(&path).unwrap();
+        assert!(saved.starts_with("-----BEGIN OPENSSH PRIVATE KEY-----\n"));
+        assert!(saved.ends_with("-----END OPENSSH PRIVATE KEY-----\n"));
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+        }
+
+        let duplicate = write_ssh_key(WriteSshKeyRequest {
+            path: path.display().to_string(),
+            content: content.to_string(),
+        });
+        assert!(duplicate.unwrap_err().contains("already exists"));
+    }
+
+    #[test]
+    fn rejects_invalid_pasted_keys() {
+        let home = tempfile::tempdir().unwrap();
+        let path = home.path().join("not_a_key");
+        let error = write_ssh_key(WriteSshKeyRequest {
+            path: path.display().to_string(),
+            content: "hello".to_string(),
+        })
+        .unwrap_err();
+        assert!(error.contains("not a private key") || error.contains("exactly one"));
+        assert!(!path.exists());
+
+        let error = write_ssh_key(WriteSshKeyRequest {
+            path: path.display().to_string(),
+            content: "-----BEGIN OPENSSH PRIVATE KEY-----\nmissing footer".to_string(),
+        })
+        .unwrap_err();
+        assert!(error.contains("not a complete private key"));
+        assert!(!path.exists());
     }
 
     #[test]

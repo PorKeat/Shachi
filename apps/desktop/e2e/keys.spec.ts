@@ -3,6 +3,7 @@ import {
   gotoHosts,
   installTauriBridge,
   makeHost,
+  waitForBridgeCommand,
 } from "./tauri-bridge";
 
 async function keyState(page: Page) {
@@ -121,6 +122,76 @@ test.describe("SSH keys workspace", () => {
       .toBe("~/.ssh/shared-key");
     hosts = await hostState(page);
     expect(hosts?.state.hosts[0]?.configPinned).toBe(true);
+  });
+
+  test("writes a pasted private key to the selected path", async ({ page }) => {
+    const keyText = [
+      "-----BEGIN OPENSSH PRIVATE KEY-----",
+      "ZmFrZS1rZXktZGF0YQ==",
+      "-----END OPENSSH PRIVATE KEY-----",
+    ].join("\n");
+    await installTauriBridge(page, {
+      hosts: [],
+      sshKeyWrite: { keyType: "OpenSSH" },
+    });
+    await gotoHosts(page);
+    await openKeys(page);
+
+    await page.getByRole("button", { name: "Add key" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "Paste key" }).click();
+    await dialog.getByLabel("Name").fill("Team key");
+    await dialog.getByLabel("Key path").fill("~/.ssh/team-key");
+    await dialog.getByLabel("Private key").fill("not a key");
+    await dialog.getByRole("button", { name: "Save key" }).click();
+    await expect(dialog.getByRole("alert")).toContainText(
+      "complete private key",
+    );
+
+    await dialog.getByLabel("Private key").fill(keyText);
+    await dialog.getByRole("button", { name: "Save key" }).click();
+    await expect(dialog).toBeHidden();
+
+    const write = await waitForBridgeCommand(page, "ssh_key_write");
+    expect(write.args.request).toMatchObject({
+      path: "~/.ssh/team-key",
+      content: keyText,
+    });
+    await expect(
+      page.getByRole("main").getByText("~/.ssh/team-key", { exact: true }),
+    ).toBeVisible();
+    const keys = await keyState(page);
+    expect(keys?.state.keys[0]).toMatchObject({
+      name: "Team key",
+      path: "~/.ssh/team-key",
+      keyType: "OpenSSH",
+    });
+  });
+
+  test("reports write conflicts without adding the key", async ({ page }) => {
+    await installTauriBridge(page, {
+      hosts: [],
+      sshKeyWrite: {
+        error: "A file already exists at ~/.ssh/taken.",
+      },
+    });
+    await gotoHosts(page);
+    await openKeys(page);
+
+    await page.getByRole("button", { name: "Add key" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "Paste key" }).click();
+    await dialog.getByLabel("Key path").fill("~/.ssh/taken");
+    await dialog
+      .getByLabel("Private key")
+      .fill(
+        "-----BEGIN OPENSSH PRIVATE KEY-----\nZmFrZQ==\n-----END OPENSSH PRIVATE KEY-----",
+      );
+    await dialog.getByRole("button", { name: "Save key" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("already exists");
+    await expect(dialog).toBeVisible();
+    const keys = await keyState(page);
+    expect(keys?.state.keys ?? []).toHaveLength(0);
   });
 
   test("imports discovered keys and clears deleted keys from hosts", async ({

@@ -169,6 +169,10 @@ export interface E2EScenario {
     directory: string;
     keys: E2EDiscoveredSshKey[];
   };
+  sshKeyWrite?: {
+    error?: string;
+    keyType?: string;
+  };
   remoteFiles?: Record<string, E2ERemoteListing>;
   localFiles?: E2ERemoteListing;
   remoteFileContent?: Record<
@@ -575,6 +579,17 @@ export async function installTauriBridge(
               keys: [],
             }
           );
+        }
+
+        if (command === "ssh_key_write") {
+          const request = args.request as { path: string };
+          if (config.sshKeyWrite?.error) {
+            throw new Error(config.sshKeyWrite.error);
+          }
+          return {
+            path: request.path,
+            keyType: config.sshKeyWrite?.keyType ?? "OpenSSH",
+          };
         }
 
         if (command === "ssh_test_connection") {

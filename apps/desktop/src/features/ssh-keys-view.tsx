@@ -40,12 +40,19 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Spinner } from "@/components/ui/spinner";
 import { Surface } from "@/components/ui/surface";
-import { keyNameFromPath, validateKeyPath } from "@/lib/ssh-key";
+import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  keyNameFromPath,
+  validateKeyPath,
+  validatePrivateKeyPaste,
+} from "@/lib/ssh-key";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { isNativeBackend } from "@/services/native-backend";
 import {
   discoverSshKeys,
+  writeSshKey,
   type DiscoveredSshKey,
   type SshKeyDiscoveryResult,
 } from "@/services/ssh-keys";
@@ -54,6 +61,8 @@ import {
   useKeyStore,
   type SshKeyCredential,
 } from "@/stores/use-key-store";
+
+type KeySource = "reference" | "paste";
 
 function KeyEditorDialog({
   open,
@@ -72,9 +81,17 @@ function KeyEditorDialog({
   );
   const [name, setName] = useState(credential?.name ?? "");
   const [path, setPath] = useState(credential?.path ?? "");
+  const [source, setSource] = useState<KeySource>("reference");
+  const [content, setContent] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function close() {
+    setContent("");
+    onClose();
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const pathError = validateKeyPath(path);
     if (pathError) {
@@ -101,28 +118,83 @@ function KeyEditorDialog({
         description: updated?.name ?? credential.name,
         tone: "success",
       });
-    } else {
-      const key = addKey(name || keyNameFromPath(cleanPath), cleanPath);
-      toast({
-        title: "Key added",
-        description: key.name,
-        tone: "success",
-      });
+      close();
+      return;
     }
-    onClose();
+
+    if (source === "paste") {
+      const pasteError = validatePrivateKeyPaste(content);
+      if (pasteError) {
+        setError(pasteError);
+        return;
+      }
+      setSaving(true);
+      try {
+        const written = await writeSshKey({ path: cleanPath, content });
+        const key = addKey(
+          name || keyNameFromPath(written.path),
+          written.path,
+          written.keyType,
+        );
+        toast({
+          title: "Key saved",
+          description: key.name,
+          tone: "success",
+        });
+        close();
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : String(caught));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    const key = addKey(name || keyNameFromPath(cleanPath), cleanPath);
+    toast({
+      title: "Key added",
+      description: key.name,
+      tone: "success",
+    });
+    close();
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !next && !saving && close()}
+    >
       <DialogContent className="max-w-lg p-5">
         <DialogHeader>
           <DialogTitle>{credential ? "Edit SSH key" : "Add SSH key"}</DialogTitle>
           <DialogDescription>
-            Only the path is stored. The private key stays on disk.
+            {!credential && source === "paste"
+              ? "The pasted key is saved to the path with private permissions."
+              : "Only the path is stored. The private key stays on disk."}
           </DialogDescription>
         </DialogHeader>
 
         <form noValidate onSubmit={submit} className="mt-4 space-y-3">
+          {!credential && (
+            <ToggleGroup
+              type="single"
+              value={source}
+              onValueChange={(next) => {
+                if (!next) return;
+                setSource(next as KeySource);
+                setError("");
+              }}
+              aria-label="Key source"
+              className="w-full rounded-[8px] bg-surface-raised p-0.5"
+            >
+              <ToggleGroupItem value="reference" className="h-8 flex-1">
+                Use existing file
+              </ToggleGroupItem>
+              <ToggleGroupItem value="paste" className="h-8 flex-1">
+                Paste key
+              </ToggleGroupItem>
+            </ToggleGroup>
+          )}
           <div className="grid gap-3 sm:grid-cols-[170px_1fr]">
             <label className="block">
               <span className="text-[16px] font-medium text-text">Name</span>
@@ -150,13 +222,62 @@ function KeyEditorDialog({
               />
             </label>
           </div>
-          {error && <p className="text-[16px] text-danger">{error}</p>}
+          {!credential && source === "paste" && (
+            <div>
+              <label className="block">
+                <span className="text-[16px] font-medium text-text">
+                  Private key
+                </span>
+                <Textarea
+                  value={content}
+                  onChange={(event) => {
+                    setContent(event.target.value);
+                    setError("");
+                  }}
+                  placeholder={
+                    "-----BEGIN OPENSSH PRIVATE KEY-----\n…\n-----END OPENSSH PRIVATE KEY-----"
+                  }
+                  aria-label="Private key"
+                  className="mt-1.5 min-h-40"
+                  spellCheck={false}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                />
+              </label>
+              <p className="mt-1 text-[16px] text-subtle">
+                Existing files are never overwritten.
+              </p>
+            </div>
+          )}
+          {error && (
+            <p className="text-[16px] text-danger" role="alert">
+              {error}
+            </p>
+          )}
           <DialogFooter className="mt-1">
-            <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={close}
+              disabled={saving}
+            >
               Cancel
             </Button>
-            <Button type="submit" variant="primary" size="sm">
-              {credential ? "Save changes" : "Add key"}
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={saving}
+            >
+              {saving
+                ? "Saving…"
+                : credential
+                  ? "Save changes"
+                  : source === "paste"
+                    ? "Save key"
+                    : "Add key"}
             </Button>
           </DialogFooter>
         </form>

@@ -22,6 +22,7 @@ Coverage:
 - Reusable SSH key credentials, host selection, persistence, and identity-file forwarding
 - SSH keys page add/edit/delete, host usage counts, and key-path propagation to hosts
 - Private-key discovery from `~/.ssh` and bulk import
+- Pasting a private key, path validation, write conflicts, and permission-safe save flow
 - Offline hosts, verification success/failure, unsupported protocols
 - Terminal output, input, resize, split panes, maximize, copy, clear, reconnect
 - Password-gated terminal authentication and host-key confirmation before the terminal
