@@ -17,6 +17,7 @@ Coverage:
 
 - Empty host state, create/edit validation, persistence across reloads
 - Quick connect, imports, folders, search, grid/list layouts
+- SSH config alias/user/port repair for passwordless key auth
 - Offline hosts, verification success/failure, unsupported protocols
 - Terminal output, input, resize, split panes, maximize, copy, clear, reconnect
 - Immediate-exit and authentication-failure paths, host status integrity

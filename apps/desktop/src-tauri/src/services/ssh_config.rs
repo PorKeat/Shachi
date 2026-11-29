@@ -436,6 +436,38 @@ Host safe
     }
 
     #[test]
+    fn keeps_alias_user_and_identity_for_passwordless_hosts() {
+        let dir = tempfile::tempdir().unwrap();
+        write_config(
+            dir.path(),
+            "\
+Host production-drive
+  HostName 10.1.0.24
+  User ubuntu
+  IdentityFile ~/.ssh/unity-workspace-key
+  IdentitiesOnly yes
+
+Host production-mail-backup
+  HostName 10.1.0.11
+  User root
+  IdentityFile ~/.ssh/unity-workspace-key
+  IdentitiesOnly yes
+",
+        );
+        let result = list_ssh_config_in(&dir.path().join(".ssh"), "alexkgm").unwrap();
+        assert_eq!(result.hosts.len(), 2);
+        assert_eq!(result.hosts[0].alias, "production-drive");
+        assert_eq!(result.hosts[0].host_name, "10.1.0.24");
+        assert_eq!(result.hosts[0].user, "ubuntu");
+        assert_eq!(
+            result.hosts[0].identity_file.as_deref(),
+            Some("~/.ssh/unity-workspace-key")
+        );
+        assert_eq!(result.hosts[1].alias, "production-mail-backup");
+        assert_eq!(result.hosts[1].user, "root");
+    }
+
+    #[test]
     fn missing_config_is_empty_not_an_error() {
         let dir = tempfile::tempdir().unwrap();
         let result = list_ssh_config_in(&dir.path().join(".ssh"), "fallback").unwrap();

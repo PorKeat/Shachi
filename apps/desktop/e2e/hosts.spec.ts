@@ -16,6 +16,7 @@ async function hostState(page: Page) {
             hosts: Array<{
               name: string;
               host: string;
+              user: string;
               port: number;
               tags: string[];
             }>;
@@ -245,7 +246,7 @@ test.describe("hosts workspace", () => {
     expect(state?.state.hosts).toHaveLength(2);
   });
 
-  test("repairs imported hosts to use their SSH config alias", async ({
+  test("repairs imported hosts to use their SSH config alias and user", async ({
     page,
   }) => {
     await installTauriBridge(page, {
@@ -254,7 +255,7 @@ test.describe("hosts workspace", () => {
           id: "legacy-ssh-config-host",
           name: "Node1",
           host: "10.0.0.10",
-          user: "porkeat",
+          user: "alexkgm",
           tags: ["imported", "ssh-config"],
         }),
       ],
@@ -265,6 +266,58 @@ test.describe("hosts workspace", () => {
             alias: "Node1",
             hostName: "10.0.0.10",
             user: "porkeat",
+            port: 2222,
+            identityFile: "~/.ssh/unity-workspace-key",
+            source: "/Users/test/.ssh/config",
+          },
+        ],
+        skippedPatterns: 0,
+      },
+    });
+    await gotoHosts(page);
+
+    await waitForBridgeCommand(page, "ssh_config_list");
+    await expect
+      .poll(async () => {
+        const state = await hostState(page);
+        const host = state?.state.hosts.find((item) => item.name === "Node1");
+        return `${host?.host}|${host?.user}|${host?.port}`;
+      })
+      .toBe("Node1|porkeat|2222");
+
+    await page.getByRole("button", { name: "Connect to Node1" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Open terminal" })
+      .click();
+    const open = await waitForBridgeCommand(page, "ssh_session_open");
+    expect(open.args.request as { host: string; user: string; port: number }).toMatchObject({
+      host: "Node1",
+      user: "porkeat",
+      port: 2222,
+    });
+  });
+
+  test("repairs an IP-only imported profile from its unique HostName", async ({
+    page,
+  }) => {
+    await installTauriBridge(page, {
+      hosts: [
+        makeHost({
+          id: "legacy-ip-host",
+          name: "legacy-ip",
+          host: "10.1.0.24",
+          user: "alexkgm",
+          tags: ["imported", "ssh-config"],
+        }),
+      ],
+      sshConfig: {
+        path: "/Users/test/.ssh/config",
+        hosts: [
+          {
+            alias: "production-drive",
+            hostName: "10.1.0.24",
+            user: "ubuntu",
             port: 22,
             identityFile: "~/.ssh/unity-workspace-key",
             source: "/Users/test/.ssh/config",
@@ -279,9 +332,76 @@ test.describe("hosts workspace", () => {
     await expect
       .poll(async () => {
         const state = await hostState(page);
-        return state?.state.hosts.find((host) => host.name === "Node1")?.host;
+        const host = state?.state.hosts.find((item) => item.name === "legacy-ip");
+        return `${host?.host}|${host?.user}|${host?.port}`;
       })
-      .toBe("Node1");
+      .toBe("production-drive|ubuntu|22");
+
+    await page.getByRole("button", { name: "Connect to legacy-ip" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Open terminal" })
+      .click();
+    const open = await waitForBridgeCommand(page, "ssh_session_open");
+    expect(open.args.request as { host: string; user: string }).toMatchObject({
+      host: "production-drive",
+      user: "ubuntu",
+    });
+  });
+
+  test("syncs an alias-named quick profile from the SSH config", async ({
+    page,
+  }) => {
+    await installTauriBridge(page, {
+      hosts: [
+        makeHost({
+          id: "quick-alias-host",
+          name: "production-drive",
+          host: "production-drive",
+          user: "alexkgm",
+          tags: ["quick"],
+        }),
+      ],
+      sshConfig: {
+        path: "/Users/test/.ssh/config",
+        hosts: [
+          {
+            alias: "production-drive",
+            hostName: "10.1.0.24",
+            user: "ubuntu",
+            port: 22,
+            identityFile: "~/.ssh/unity-workspace-key",
+            source: "/Users/test/.ssh/config",
+          },
+        ],
+        skippedPatterns: 0,
+      },
+    });
+    await gotoHosts(page);
+
+    await waitForBridgeCommand(page, "ssh_config_list");
+    await expect
+      .poll(async () => {
+        const state = await hostState(page);
+        const host = state?.state.hosts.find(
+          (item) => item.name === "production-drive",
+        );
+        return `${host?.host}|${host?.user}|${host?.port}`;
+      })
+      .toBe("production-drive|ubuntu|22");
+
+    await page
+      .getByRole("button", { name: "Connect to production-drive" })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Open terminal" })
+      .click();
+    const open = await waitForBridgeCommand(page, "ssh_session_open");
+    expect(open.args.request as { host: string; user: string }).toMatchObject({
+      host: "production-drive",
+      user: "ubuntu",
+    });
   });
 
   test("imports selected hosts from the SSH config", async ({ page }) => {
@@ -337,6 +457,7 @@ test.describe("hosts workspace", () => {
     const state = await hostState(page);
     const imported = state?.state.hosts.find((host) => host.name === "prod-api");
     expect(imported?.host).toBe("prod-api");
+    expect(imported?.user).toBe("deploy");
     expect(imported?.port).toBe(2222);
     expect(imported?.tags).toContain("ssh-config");
   });

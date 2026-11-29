@@ -156,29 +156,46 @@ export function AppShell() {
     useShellStore.getState().hydrateMotion();
     void useConnectionsStore.persist.rehydrate().then(async () => {
       if (!isNativeBackend()) return;
-      const imported = useConnectionsStore
-        .getState()
-        .hosts.filter((host) => host.tags.includes("ssh-config"));
-      if (imported.length === 0) return;
+      const hosts = useConnectionsStore.getState().hosts;
+      if (hosts.length === 0) return;
 
       try {
         const config = await listSshConfig();
-        for (const host of imported) {
+        for (const host of hosts) {
+          const fromConfig = host.tags.includes("ssh-config");
           const byName = config.hosts.find(
             (entry) => entry.alias.toLowerCase() === host.name.toLowerCase(),
           );
+          const byAliasHost = config.hosts.find(
+            (entry) => entry.alias.toLowerCase() === host.host.toLowerCase(),
+          );
           const byAddress = config.hosts.filter(
             (entry) =>
-              entry.hostName === host.host &&
-              entry.user === host.user &&
-              entry.port === host.port,
+              entry.hostName === host.host && entry.port === host.port,
           );
-          const match =
-            byName ?? (byAddress.length === 1 ? byAddress[0] : undefined);
-          if (match && match.alias !== host.host) {
-            useConnectionsStore
-              .getState()
-              .updateHost({ ...host, host: match.alias });
+          // Alias-named profiles always defer to the SSH config. Imported
+          // profiles can also be matched by their HostName when the profile
+          // name differs from the alias.
+          const match = fromConfig
+            ? byName ??
+              byAliasHost ??
+              (byAddress.length === 1 ? byAddress[0] : undefined)
+            : byAliasHost;
+          if (!match) continue;
+          // An explicit user overrides ~/.ssh/config. Keep alias hosts aligned
+          // with the config user and port so IdentityFile and IdentitiesOnly
+          // are applied without a password prompt.
+          if (
+            match.alias !== host.host ||
+            match.user !== host.user ||
+            match.port !== host.port
+          ) {
+            useConnectionsStore.getState().updateHost({
+              ...host,
+              host: match.alias,
+              user: match.user,
+              port: match.port,
+            });
           }
         }
       } catch {

@@ -23,6 +23,7 @@ Securely connect to remote Linux servers and keep sessions healthy.
 - Host profiles start empty; no seeded fixture hosts are loaded.
 - Profiles created in the app persist locally and are rehydrated on launch.
 - Hosts can be imported from pasted `user@host` lines or selected from `~/.ssh/config`.
+- Imported and alias-named profiles sync their alias, user, and port from `~/.ssh/config` on launch. This keeps `IdentityFile` and `IdentitiesOnly` effective and avoids overriding the config user with the local account name.
 - SSH config import is read-only: concrete `Host` entries are previewed, selected explicitly, and imported as local profiles. Wildcard and `Match` blocks are skipped.
 - One multiplexed SSH connection per host (planned; the current build opens a PTY-backed OpenSSH process per terminal pane).
 - Interactive authentication, including password prompts, works through the terminal PTY.
